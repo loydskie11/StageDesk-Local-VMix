@@ -1,8 +1,11 @@
 import React, { useState } from 'react';
 import {
   AlertTriangle,
+  FileText,
   Film,
   FolderPlus,
+  Image as ImageIcon,
+  Images,
   Loader2,
   Plus,
   Presentation,
@@ -12,15 +15,34 @@ import {
 } from 'lucide-react';
 import { useSwitcherStore } from '../store/useSwitcherStore';
 import { formatTimecode } from '../../shared/mapping';
+import type { MediaType } from '../../shared/types';
 
 interface MediaBinPanelProps {
   onImportClick: () => void;
+  onCreateSlideshowClick: () => void;
   onDropFiles: (paths: string[]) => void;
   onInstantCut: (mediaId: string) => void;
 }
 
+function MediaIcon({ type }: { type: MediaType }) {
+  switch (type) {
+    case 'ppt':
+      return <Presentation className="h-4 w-4 shrink-0 text-amber-400" />;
+    case 'pdf':
+      return <FileText className="h-4 w-4 shrink-0 text-rose-400" />;
+    case 'image':
+      return <ImageIcon className="h-4 w-4 shrink-0 text-violet-400" />;
+    case 'slideshow':
+      return <Images className="h-4 w-4 shrink-0 text-violet-300" />;
+    case 'video':
+    default:
+      return <Film className="h-4 w-4 shrink-0 text-sky-400" />;
+  }
+}
+
 export const MediaBinPanel: React.FC<MediaBinPanelProps> = ({
   onImportClick,
+  onCreateSlideshowClick,
   onDropFiles,
   onInstantCut,
 }) => {
@@ -33,10 +55,14 @@ export const MediaBinPanel: React.FC<MediaBinPanelProps> = ({
   const removeMediaItem = useSwitcherStore((s) => s.removeMediaItem);
   const showToast = useSwitcherStore((s) => s.showToast);
 
-  const [filter, setFilter] = useState<'all' | 'video' | 'ppt'>('all');
+  const [filter, setFilter] = useState<'all' | 'video' | 'ppt' | 'pdf' | 'img'>('all');
   const [draggingOver, setDraggingOver] = useState(false);
 
-  const filtered = mediaBin.filter((m) => (filter === 'all' ? true : m.type === filter));
+  const filtered = mediaBin.filter((m) => {
+    if (filter === 'all') return true;
+    if (filter === 'img') return m.type === 'image' || m.type === 'slideshow';
+    return m.type === filter;
+  });
 
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
@@ -68,30 +94,42 @@ export const MediaBinPanel: React.FC<MediaBinPanelProps> = ({
       <div className="flex items-center justify-between border-b border-zinc-800 px-3 py-2">
         <div>
           <h2 className="text-xs font-bold tracking-wider text-zinc-200 uppercase">Media Bin</h2>
-          <p className="text-[10px] text-zinc-500">AVP videos &amp; PowerPoint decks</p>
+          <p className="text-[10px] text-zinc-500">AVP, PPT, PDF &amp; Images</p>
         </div>
-        <button
-          onClick={onImportClick}
-          className="flex items-center gap-1 rounded bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-500"
-        >
-          <FolderPlus className="h-3.5 w-3.5" />
-          <span>Import</span>
-        </button>
+        <div className="flex items-center gap-1">
+          <button
+            onClick={onCreateSlideshowClick}
+            className="flex items-center gap-1 rounded border border-zinc-700 bg-zinc-800 px-2 py-1 text-[10px] font-semibold text-violet-200 hover:bg-zinc-700"
+            title="Bundle multiple images into a slideshow deck (certificates, photos)"
+          >
+            <Images className="h-3 w-3" />
+            <span>Deck</span>
+          </button>
+          <button
+            onClick={onImportClick}
+            className="flex items-center gap-1 rounded bg-emerald-600 px-2 py-1 text-[11px] font-semibold text-white hover:bg-emerald-500"
+          >
+            <FolderPlus className="h-3.5 w-3.5" />
+            <span>Import</span>
+          </button>
+        </div>
       </div>
 
       {/* Filter Tabs */}
-      <div className="flex items-center gap-1 border-b border-zinc-800 bg-zinc-950/60 px-2 py-1.5 text-[11px]">
+      <div className="grid grid-cols-5 gap-1 border-b border-zinc-800 bg-zinc-950/60 px-2 py-1.5 text-[10px]">
         {(
           [
             { id: 'all', label: `All (${mediaBin.length})` },
-            { id: 'video', label: `AVP (${mediaBin.filter((m) => m.type === 'video').length})` },
-            { id: 'ppt', label: `PPT (${mediaBin.filter((m) => m.type === 'ppt').length})` },
+            { id: 'video', label: 'AVP' },
+            { id: 'ppt', label: 'PPT' },
+            { id: 'pdf', label: 'PDF' },
+            { id: 'img', label: 'IMG' },
           ] as const
         ).map((tab) => (
           <button
             key={tab.id}
             onClick={() => setFilter(tab.id)}
-            className={`flex-1 rounded py-1 font-semibold transition ${
+            className={`rounded py-1 font-semibold transition ${
               filter === tab.id ? 'bg-zinc-800 text-white' : 'text-zinc-500 hover:text-zinc-300'
             }`}
           >
@@ -105,8 +143,10 @@ export const MediaBinPanel: React.FC<MediaBinPanelProps> = ({
         {filtered.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center rounded-lg border border-dashed border-zinc-800 p-4 text-center text-zinc-500">
             <Upload className="h-7 w-7 mb-2 opacity-40" />
-            <p className="text-xs font-medium text-zinc-400">Drag &amp; drop AVPs or PPTX here</p>
-            <p className="mt-1 text-[10px] text-zinc-500">Supports .mp4, .mov, .webm, .mkv, .pptx, .ppt</p>
+            <p className="text-xs font-medium text-zinc-400">Drag &amp; drop media here</p>
+            <p className="mt-1 text-[10px] text-zinc-500">
+              .mp4, .mov, .pptx, .pdf (Canva), .png/.jpg, or .mp3 (auto-routed to BGM)
+            </p>
           </div>
         ) : (
           filtered.map((item) => {
@@ -125,11 +165,7 @@ export const MediaBinPanel: React.FC<MediaBinPanelProps> = ({
                       : 'border-zinc-800 bg-zinc-950/60 hover:border-zinc-700 hover:bg-zinc-900'
                 }`}
               >
-                {item.type === 'ppt' ? (
-                  <Presentation className="h-4 w-4 shrink-0 text-amber-400" />
-                ) : (
-                  <Film className="h-4 w-4 shrink-0 text-sky-400" />
-                )}
+                <MediaIcon type={item.type} />
 
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-xs font-semibold text-zinc-100" title={item.filePath}>
@@ -139,17 +175,19 @@ export const MediaBinPanel: React.FC<MediaBinPanelProps> = ({
                     {item.type === 'video' && (
                       <span>{item.duration ? formatTimecode(item.duration) : 'AVP Video'}</span>
                     )}
-                    {item.type === 'ppt' && item.exportStatus === 'exporting' && (
+                    {item.type === 'image' && <span>Still Graphic</span>}
+                    {(item.type === 'ppt' || item.type === 'pdf') && item.exportStatus === 'exporting' && (
                       <span className="inline-flex items-center gap-1 text-amber-300">
                         <Loader2 className="h-2.5 w-2.5 animate-spin" />
-                        Exporting {item.exportProgress?.current ?? 0}/{item.exportProgress?.total ?? '?'}
+                        Rendering {item.exportProgress?.current ?? 0}/{item.exportProgress?.total ?? '?'}
                       </span>
                     )}
-                    {item.type === 'ppt' && item.exportStatus === 'ready' && (
-                      <span>
-                        {item.slideCount} slides • Last #{item.lastSlideIndex ?? 1}
-                      </span>
-                    )}
+                    {(item.type === 'ppt' || item.type === 'pdf' || item.type === 'slideshow') &&
+                      item.exportStatus === 'ready' && (
+                        <span>
+                          {item.slideCount} {item.type === 'pdf' ? 'pages' : 'slides'} • #{item.lastSlideIndex ?? 1}
+                        </span>
+                      )}
                     {(item.missing || item.warning || item.exportStatus === 'error') && (
                       <span
                         className="inline-flex items-center gap-0.5 text-amber-400"

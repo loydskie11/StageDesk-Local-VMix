@@ -253,6 +253,7 @@ export const CompositorLayer: React.FC<CompositorLayerProps> = ({
   }, [isActive, content.kind, content.mediaId, onTelemetry]);
 
   const videoSrc = content.kind === 'video' && content.filePath ? buildMediaUrl(content.filePath) : undefined;
+  const imageSrc = content.kind === 'image' && content.filePath ? buildMediaUrl(content.filePath) : undefined;
   const slideSrc =
     content.kind === 'ppt-slide' && content.slideImagePath ? buildMediaUrl(content.slideImagePath) : undefined;
 
@@ -297,6 +298,16 @@ export const CompositorLayer: React.FC<CompositorLayerProps> = ({
               });
             }
           }}
+        />
+      )}
+
+      {content.kind === 'image' && imageSrc && (
+        <img
+          src={imageSrc}
+          alt={content.title ?? 'Graphic'}
+          draggable={false}
+          className="h-full w-full select-none"
+          style={{ objectFit }}
         />
       )}
 

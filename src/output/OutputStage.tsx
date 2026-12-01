@@ -1,7 +1,15 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import type { EndAction, OutputCommand, OutputStateSnapshot, OutputTelemetry } from '../shared/types';
+import type {
+  BgmTelemetry,
+  EndAction,
+  OutputCommand,
+  OutputStateSnapshot,
+  OutputTelemetry,
+} from '../shared/types';
 import { getStageViewportStyle } from '../shared/mapping';
 import { CompositorLayer, type LayerControlHandle } from './CompositorLayer';
+import { OverlayLayer } from './OverlayLayer';
+import { BgmAudioEngine, type BgmEngineHandle } from './BgmAudioEngine';
 import { TestPatternOverlay } from './TestPatternOverlay';
 
 const INITIAL_SNAPSHOT: OutputStateSnapshot = {
@@ -24,12 +32,50 @@ const INITIAL_SNAPSHOT: OutputStateSnapshot = {
     masterVolume: 1,
     masterMuted: false,
   },
+  overlays: {
+    standby: {
+      enabled: false,
+      showWhenBlank: true,
+      filePath: null,
+      mediaKind: null,
+      label: '',
+      scaleMode: 'cover',
+    },
+    logo: {
+      enabled: false,
+      filePath: null,
+      position: 'top-right',
+      sizePercent: 10,
+      marginPx: 28,
+      opacity: 0.92,
+    },
+    lowerThird: {
+      enabled: false,
+      activePresetId: null,
+      presets: [],
+    },
+  },
+  bgm: {
+    tracks: [],
+    activeTrackId: null,
+    playing: false,
+    volume: 0.75,
+    muted: false,
+    loop: true,
+    fadeDurationMs: 1000,
+    autoDuck: true,
+    duckLevel: 0.2,
+    muteOnFtb: true,
+  },
 };
 
 export const OutputStage: React.FC = () => {
   const [snapshot, setSnapshot] = useState<OutputStateSnapshot>(INITIAL_SNAPSHOT);
+  const [programVideoPlaying, setProgramVideoPlaying] = useState(false);
+
   const layerAControlRef = useRef<LayerControlHandle | null>(null);
   const layerBControlRef = useRef<LayerControlHandle | null>(null);
+  const bgmControlRef = useRef<BgmEngineHandle | null>(null);
   const activeLayerRef = useRef<'A' | 'B'>('A');
 
   activeLayerRef.current = snapshot.activeLayer;
@@ -80,6 +126,10 @@ export const OutputStage: React.FC = () => {
           });
           break;
         }
+        case 'BGM_COMMAND': {
+          bgmControlRef.current?.handleCommand(cmd.payload);
+          break;
+        }
       }
     });
 
@@ -88,7 +138,13 @@ export const OutputStage: React.FC = () => {
   }, []);
 
   const handleTelemetry = useCallback((telemetry: OutputTelemetry) => {
+    const isPlayingVideo = telemetry.activeKind === 'video' && !telemetry.paused && !telemetry.ended;
+    setProgramVideoPlaying(isPlayingVideo);
     window.stageDesk?.reportOutputTelemetry(telemetry);
+  }, []);
+
+  const handleBgmTelemetry = useCallback((telemetry: BgmTelemetry) => {
+    window.stageDesk?.reportBgmTelemetry(telemetry);
   }, []);
 
   const handleVideoEnded = useCallback((payload: { mediaId?: string; cueId?: string; endAction?: EndAction }) => {
@@ -97,6 +153,8 @@ export const OutputStage: React.FC = () => {
 
   const stageStyle = getStageViewportStyle(snapshot.outputConfig);
   const effectiveDuration = snapshot.transitionType === 'cut' ? 0 : snapshot.transitionDurationMs;
+  const activeLayerContent = snapshot.activeLayer === 'A' ? snapshot.layerA : snapshot.layerB;
+  const standbySilence = Boolean(snapshot.overlays.standby.enabled && snapshot.overlays.standby.filePath);
 
   return (
     <div
@@ -119,7 +177,7 @@ export const OutputStage: React.FC = () => {
           isActive={snapshot.activeLayer === 'A'}
           transitionDurationMs={effectiveDuration}
           transitionToken={snapshot.transitionToken}
-          ftb={snapshot.ftb}
+          ftb={snapshot.ftb || standbySilence}
           masterVolume={snapshot.outputConfig.masterVolume}
           masterMuted={snapshot.outputConfig.masterMuted}
           audioDeviceId={snapshot.outputConfig.audioDeviceId}
@@ -134,7 +192,7 @@ export const OutputStage: React.FC = () => {
           isActive={snapshot.activeLayer === 'B'}
           transitionDurationMs={effectiveDuration}
           transitionToken={snapshot.transitionToken}
-          ftb={snapshot.ftb}
+          ftb={snapshot.ftb || standbySilence}
           masterVolume={snapshot.outputConfig.masterVolume}
           masterMuted={snapshot.outputConfig.masterMuted}
           audioDeviceId={snapshot.outputConfig.audioDeviceId}
@@ -143,7 +201,12 @@ export const OutputStage: React.FC = () => {
           onVideoEnded={handleVideoEnded}
         />
 
-        {/* Phase 2+ Overlay Layer C will mount here (logos, lower-thirds, standby) */}
+        {/* Phase 2.1: Dedicated Layer C (Standby Motion Backdrop, Logo Bug, Animated Lower-Thirds) */}
+        <OverlayLayer
+          overlays={snapshot.overlays}
+          activeLayerKind={activeLayerContent.kind}
+          transitionDurationMs={Math.max(300, snapshot.transitionDurationMs || 500)}
+        />
 
         {/* FTB (Fade to Black) Emergency Curtain */}
         <div
@@ -157,6 +220,16 @@ export const OutputStage: React.FC = () => {
         {/* LED Alignment Calibration Overlay */}
         {snapshot.outputConfig.showTestPattern && <TestPatternOverlay config={snapshot.outputConfig} />}
       </div>
+
+      {/* Phase 2.3: Independent Audio / BGM Deck Engine (persists across slide/video transitions) */}
+      <BgmAudioEngine
+        bgm={snapshot.bgm}
+        audioDeviceId={snapshot.outputConfig.audioDeviceId}
+        ftb={snapshot.ftb}
+        programVideoPlaying={programVideoPlaying && !standbySilence && !snapshot.ftb && !snapshot.outputConfig.masterMuted}
+        controlRef={bgmControlRef}
+        onTelemetry={handleBgmTelemetry}
+      />
     </div>
   );
 };

@@ -1,14 +1,17 @@
 import React, { useState } from 'react';
 import {
   ChevronRight,
+  FileText,
   Film,
   GripVertical,
   Heading,
+  Image as ImageIcon,
+  Images,
   Play,
   Presentation,
-  Trash2,
-  Repeat,
   Radio,
+  Repeat,
+  Trash2,
 } from 'lucide-react';
 import { useSwitcherStore } from '../store/useSwitcherStore';
 
@@ -171,6 +174,12 @@ export const RundownPanel: React.FC<RundownPanelProps> = ({ onTakeCue }) => {
 
                 {media?.type === 'ppt' ? (
                   <Presentation className="h-4 w-4 shrink-0 text-amber-400" />
+                ) : media?.type === 'pdf' ? (
+                  <FileText className="h-4 w-4 shrink-0 text-rose-400" />
+                ) : media?.type === 'slideshow' ? (
+                  <Images className="h-4 w-4 shrink-0 text-violet-300" />
+                ) : media?.type === 'image' ? (
+                  <ImageIcon className="h-4 w-4 shrink-0 text-violet-400" />
                 ) : (
                   <Film className="h-4 w-4 shrink-0 text-sky-400" />
                 )}
@@ -202,8 +211,23 @@ export const RundownPanel: React.FC<RundownPanelProps> = ({ onTakeCue }) => {
                   )}
 
                   <div className="mt-0.5 flex items-center gap-1.5 text-[10px] text-zinc-500">
-                    <span className="uppercase">{media?.type === 'ppt' ? 'PPT' : 'AVP'}</span>
-                    {media?.type === 'ppt' && media.slideCount ? <span>• {media.slideCount} slides</span> : null}
+                    <span className="uppercase">
+                      {media?.type === 'ppt'
+                        ? 'PPT'
+                        : media?.type === 'pdf'
+                          ? 'PDF'
+                          : media?.type === 'slideshow'
+                            ? 'DECK'
+                            : media?.type === 'image'
+                              ? 'IMG'
+                              : 'AVP'}
+                    </span>
+                    {(media?.type === 'ppt' || media?.type === 'pdf' || media?.type === 'slideshow') &&
+                    media.slideCount ? (
+                      <span>
+                        • {media.slideCount} {media.type === 'pdf' ? 'pages' : 'slides'}
+                      </span>
+                    ) : null}
                     {media?.type === 'ppt' && media.pptMode === 'live' && (
                       <span className="rounded bg-amber-500/20 px-1 text-amber-300 font-semibold">LIVE PPT</span>
                     )}

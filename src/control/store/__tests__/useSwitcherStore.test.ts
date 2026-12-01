@@ -144,4 +144,108 @@ describe('useSwitcherStore', () => {
     expect(useSwitcherStore.getState().outputConfig.mappingMode).toBe('custom');
     expect(useSwitcherStore.getState().outputConfig.customRect.width).toBe(1280);
   });
+
+  it('manages Phase 2 Overlays & Standby (standby latch, logo bug, animated lower-thirds)', () => {
+    const store = useSwitcherStore.getState();
+
+    // Standby backdrop + FTB interaction
+    store.setStandbyConfig({
+      filePath: 'C:\\Backdrop\\loop.mp4',
+      mediaKind: 'video',
+      label: 'loop.mp4',
+    });
+    store.setFtb(true);
+    const standbySnap = useSwitcherStore.getState().toggleStandby();
+    expect(standbySnap.overlays.standby.enabled).toBe(true);
+    expect(standbySnap.ftb).toBe(false); // Turning Standby ON lifts FTB
+
+    // Taking a media cue lifts Standby automatically
+    const [img] = useSwitcherStore.getState().addMediaFiles(['C:\\Graphics\\Poster.png']);
+    expect(img.type).toBe('image');
+    useSwitcherStore.getState().loadPreviewFromMedia(img.id);
+    const afterTake = useSwitcherStore.getState().take('fade');
+    expect(afterTake.overlays.standby.enabled).toBe(false);
+    const active = afterTake.activeLayer === 'A' ? afterTake.layerA : afterTake.layerB;
+    expect(active.kind).toBe('image');
+
+    // Logo bug toggle & settings
+    useSwitcherStore.getState().setLogoOverlay({ filePath: 'C:\\Logo\\school.png', position: 'bottom-right' });
+    const logoOn = useSwitcherStore.getState().toggleLogoOverlay();
+    expect(logoOn.overlays.logo.enabled).toBe(true);
+    expect(logoOn.overlays.logo.position).toBe('bottom-right');
+
+    // Lower-Third preset add / show / hide / remove
+    const preset = useSwitcherStore.getState().addLowerThirdPreset({
+      title: 'Dr. Maria Santos',
+      subtitle: 'School Principal',
+      accent: 'amber',
+      style: 'pill',
+    });
+    const shown = useSwitcherStore.getState().showLowerThirdPreset(preset.id);
+    expect(shown.overlays.lowerThird.enabled).toBe(true);
+    expect(shown.overlays.lowerThird.activePresetId).toBe(preset.id);
+
+    const afterRemove = useSwitcherStore.getState().removeLowerThirdPreset(preset.id);
+    expect(afterRemove.overlays.lowerThird.enabled).toBe(false);
+  });
+
+  it('supports Phase 2 PDF decks and multi-image slideshows with reorder & slide navigation', () => {
+    const [pdf] = useSwitcherStore.getState().addMediaFiles(['C:\\Canva\\Recognition.pdf']);
+    expect(pdf.type).toBe('pdf');
+    useSwitcherStore.getState().updateMediaItem(pdf.id, {
+      exportStatus: 'ready',
+      slideCount: 2,
+      slides: [
+        { index: 1, imagePath: 'C:\\cache\\page_001.png', title: 'Page 1', notes: '' },
+        { index: 2, imagePath: 'C:\\cache\\page_002.png', title: 'Page 2', notes: '' },
+      ],
+    });
+
+    useSwitcherStore.getState().loadPreviewFromMedia(pdf.id);
+    useSwitcherStore.getState().take('fade');
+    const step = useSwitcherStore.getState().stepProgramSlide(1);
+    expect(step?.slideIndex).toBe(2);
+
+    // Multi-image slideshow creation, append, reorder, remove
+    const deck = useSwitcherStore.getState().createImageSlideshow('Awards Photos', [
+      'C:\\Img\\a.png',
+      'C:\\Img\\b.jpg',
+    ])!;
+    expect(deck.type).toBe('slideshow');
+    expect(deck.slideCount).toBe(2);
+
+    useSwitcherStore.getState().addImagesToSlideshow(deck.id, ['C:\\Img\\c.webp']);
+    useSwitcherStore.getState().reorderSlideshowSlide(deck.id, 2, 0);
+    const updated = useSwitcherStore.getState().mediaBin.find((m) => m.id === deck.id)!;
+    expect(updated.slides?.map((s) => s.imagePath)).toEqual(['C:\\Img\\c.webp', 'C:\\Img\\a.png', 'C:\\Img\\b.jpg']);
+
+    useSwitcherStore.getState().removeSlideshowSlide(deck.id, 2);
+    const afterDel = useSwitcherStore.getState().mediaBin.find((m) => m.id === deck.id)!;
+    expect(afterDel.slideCount).toBe(2);
+    expect(afterDel.slides?.map((s) => s.index)).toEqual([1, 2]);
+  });
+
+  it('manages Phase 2 Independent BGM Audio Deck tracks, auto-duck config, and show file v2 persistence', () => {
+    const added = useSwitcherStore.getState().addAudioTracks([
+      'C:\\Audio\\Anthem.mp3',
+      'C:\\Audio\\Fanfare.wav',
+      'C:\\Audio\\NotAudio.txt',
+      'C:\\Audio\\Anthem.mp3',
+    ]);
+    expect(added).toHaveLength(2);
+    expect(useSwitcherStore.getState().bgm.activeTrackId).toBe(added[0].id);
+
+    useSwitcherStore.getState().setBgmConfig({ volume: 0.6, autoDuck: true, duckLevel: 0.15 });
+    const saved = useSwitcherStore.getState().buildShowFileData();
+    expect(saved.version).toBe(2);
+    expect(saved.bgm?.tracks).toHaveLength(2);
+    expect(saved.bgm?.duckLevel).toBe(0.15);
+
+    useSwitcherStore.getState().resetShow();
+    expect(useSwitcherStore.getState().bgm.tracks).toHaveLength(0);
+
+    useSwitcherStore.getState().loadShowFileData(saved, 'C:\\Shows\\event2.stagedesk.json');
+    expect(useSwitcherStore.getState().bgm.tracks).toHaveLength(2);
+    expect(useSwitcherStore.getState().bgm.volume).toBe(0.6);
+  });
 });

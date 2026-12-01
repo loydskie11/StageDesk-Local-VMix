@@ -63,7 +63,29 @@ Your **laptop screen** is the control desk, and your **external HDMI TV / LED wa
 
 ---
 
-## 4. Using Animated PowerPoints (Click Animations & Embedded Videos)
+## 4. Phase 2 Pro Features (Overlays, Canva PDFs, Image Decks & BGM)
+
+### A. Standby Backdrop, School Logo & Animated Lower-Thirds (`OVERLAYS` Tab)
+Click the **`OVERLAYS`** tab in the bottom-center panel:
+1. **Standby Motion Backdrop:** Pick a looping `.mp4` motion background or event banner image. Press **`F11`** (or click **`STANDBY`** in the center strip) anytime between speakers — way cleaner than a blank black screen! Turning on *Auto-show when Program is blank* displays it automatically whenever Program is cleared.
+2. **School / Event Logo Bug:** Pick a transparent `.png` logo, choose its corner (`Top L/R`, `Bot L/R`), adjust Size & Opacity, and toggle **`LOGO ON/OFF`** anytime (also available as a quick pill in the center strip).
+3. **Animated Lower-Thirds:** Add presets for every speaker/segment (e.g., *Dr. Maria Santos — School Principal*), pick an accent color and Bar/Pill style, and click **`SHOW`** / **`HIDE`** to smoothly animate their name card over live AVPs or PPTs!
+
+### B. Canva PDFs, Posters & Multi-Image Slideshows
+- **Canva PDF Exports (`.pdf`):** Drag and drop any `.pdf` into the **Media Bin** — StageDesk renders every page offline at Full HD and caches them locally so flipping pages (`←`/`→`) is instant, just like PowerPoint!
+- **Single Posters / Certificates:** Drop any `.png`/`.jpg`/`.webp` into the Media Bin to cue it as a crisp full-screen still graphic.
+- **Multi-Image Slideshow Deck:** Click **`Deck`** in the Media Bin header, select multiple photos/certificates, and StageDesk bundles them into a reorderable slideshow deck with thumbnail navigation.
+
+### C. Background Music & Stingers (`BGM` Tab)
+Click the **`BGM`** tab in the bottom-center panel (or simply drag `.mp3`/`.wav`/`.m4a` files anywhere onto the Media Bin — they auto-route to BGM!):
+- **Continuous Playback:** BGM plays independently in the Program Output window, so music keeps playing smoothly while you flip PPT slides, PDFs, images, or Standby!
+- **Smooth Fade In / Fade Out:** Use **`Fade In`** and **`Fade Out`** for smooth broadcast transitions instead of abrupt cuts.
+- **Loop vs. One-Shot Stingers:** Keep Loop **ON** for intermission background music, or click the loop icon **OFF** for one-shot tracks like *Lupang Hinirang* or awarding fanfares.
+- **Auto-Duck on AVP:** When checked, BGM automatically lowers smoothly (e.g., down to 20%) whenever a Program AVP video starts playing, and swells cleanly back up when you switch back to a PPT or Standby!
+
+---
+
+## 5. Using Animated PowerPoints (Click Animations & Embedded Videos)
 
 By default, PPTs run in **Exported Slides** mode (fastest, ultra-smooth fades, zero glitches — great for 90% of decks).
 
@@ -76,21 +98,22 @@ If a speaker brings a PPT with **click animations, Morph transitions, or embedde
 
 ---
 
-## 5. Quick Keyboard Shortcuts Cheat Sheet
+## 6. Quick Keyboard Shortcuts Cheat Sheet
 
 | Key | Action |
 | --- | --- |
 | **`Space`** or **`F2`** | **FADE** Preview → Program |
 | **`Enter`** or **`F1`** | **CUT** Preview → Program |
-| **`→`** or **`PageDown`** | Next PPT slide (or next animation step in Live Mode) |
-| **`←`** or **`PageUp`** | Previous PPT slide |
+| **`→`** or **`PageDown`** | Next PPT / PDF / Slideshow slide (or next animation step in Live Mode) |
+| **`←`** or **`PageUp`** | Previous PPT / PDF / Slideshow slide |
 | **`P`** | Play / Pause active Program AVP |
+| **`F11`** | Toggle **STANDBY** motion backdrop |
 | **`F12`** | Toggle **FTB (Fade to Black)** emergency blackout |
 | **`Esc`** *(on Output window)* | Close Output window safely |
 
 ---
 
-## 6. Quick Troubleshooting
+## 7. Quick Troubleshooting
 
 - **Audio coming from laptop speakers instead of the school mixer / TV?**
   Use the **Audio Output** dropdown in the top bar to switch between your headphone/aux jack and HDMI audio.

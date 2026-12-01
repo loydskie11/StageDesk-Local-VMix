@@ -4,8 +4,9 @@ import { extname, join } from 'node:path';
 import { Readable } from 'node:stream';
 import { DisplayManager } from './services/displays';
 import { PowerPointService } from './services/powerpoint';
+import { checkPdfCache, finalizePdfCache, savePdfCachePage } from './services/pdfCache';
 import { openShowFileDialog, saveShowFileDialog } from './services/showStore';
-import type { EndAction, OutputCommand, OutputTelemetry, ShowFileData } from '../src/shared/types';
+import type { BgmTelemetry, EndAction, OutputCommand, OutputTelemetry, ShowFileData, SlideInfo } from '../src/shared/types';
 
 // Must be called before app.whenReady()
 protocol.registerSchemesAsPrivileged([
@@ -47,6 +48,21 @@ function getMimeType(filePath: string): string {
       return 'image/jpeg';
     case '.webp':
       return 'image/webp';
+    case '.gif':
+      return 'image/gif';
+    case '.pdf':
+      return 'application/pdf';
+    case '.mp3':
+      return 'audio/mpeg';
+    case '.wav':
+      return 'audio/wav';
+    case '.m4a':
+    case '.aac':
+      return 'audio/mp4';
+    case '.ogg':
+      return 'audio/ogg';
+    case '.flac':
+      return 'audio/flac';
     default:
       return 'application/octet-stream';
   }
@@ -145,19 +161,61 @@ async function createControlWindow(): Promise<void> {
 }
 
 function registerIpcHandlers(): void {
-  // Media file dialog
+  // Media file dialogs
   ipcMain.handle('media:select-files', async () => {
     const res = await dialog.showOpenDialog(controlWindow ?? undefined!, {
-      title: 'Import AVP Videos & PowerPoint Decks',
+      title: 'Import AVP, PowerPoint, PDF & Image Media',
       properties: ['openFile', 'multiSelections'],
       filters: [
-        { name: 'AVP & PowerPoint Media', extensions: ['mp4', 'mov', 'webm', 'mkv', 'm4v', 'pptx', 'ppt'] },
+        {
+          name: 'All StageDesk Media',
+          extensions: ['mp4', 'mov', 'webm', 'mkv', 'm4v', 'pptx', 'ppt', 'pdf', 'png', 'jpg', 'jpeg', 'webp', 'gif'],
+        },
         { name: 'AVP Videos', extensions: ['mp4', 'mov', 'webm', 'mkv', 'm4v'] },
-        { name: 'PowerPoint Presentations', extensions: ['pptx', 'ppt'] },
+        { name: 'PowerPoint & PDF Decks', extensions: ['pptx', 'ppt', 'pdf'] },
+        { name: 'Images & Posters', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif'] },
       ],
     });
     return res.canceled ? [] : res.filePaths;
   });
+
+  ipcMain.handle('media:select-images', async (_ev, multi = true) => {
+    const res = await dialog.showOpenDialog(controlWindow ?? undefined!, {
+      title: multi ? 'Select Images for Slideshow' : 'Select Logo / Image',
+      properties: multi ? ['openFile', 'multiSelections'] : ['openFile'],
+      filters: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif'] }],
+    });
+    return res.canceled ? [] : res.filePaths;
+  });
+
+  ipcMain.handle('media:select-standby', async () => {
+    const res = await dialog.showOpenDialog(controlWindow ?? undefined!, {
+      title: 'Select Standby Motion Video or Backdrop Image',
+      properties: ['openFile'],
+      filters: [
+        { name: 'Standby Video or Image', extensions: ['mp4', 'webm', 'mov', 'm4v', 'png', 'jpg', 'jpeg', 'webp'] },
+      ],
+    });
+    return res.canceled || res.filePaths.length === 0 ? null : res.filePaths[0];
+  });
+
+  ipcMain.handle('media:select-audio', async () => {
+    const res = await dialog.showOpenDialog(controlWindow ?? undefined!, {
+      title: 'Import Background Music (BGM) & Stingers',
+      properties: ['openFile', 'multiSelections'],
+      filters: [{ name: 'Audio Files', extensions: ['mp3', 'wav', 'm4a', 'ogg', 'flac', 'aac'] }],
+    });
+    return res.canceled ? [] : res.filePaths;
+  });
+
+  // PDF Cache IPC
+  ipcMain.handle('pdf:check-cache', (_ev, filePath: string) => checkPdfCache(filePath));
+  ipcMain.handle('pdf:save-page', (_ev, cacheDir: string, pageIndex: number, pngBytes: Uint8Array) =>
+    savePdfCachePage(cacheDir, pageIndex, pngBytes)
+  );
+  ipcMain.handle('pdf:finalize-cache', (_ev, cacheDir: string, filePath: string, slides: SlideInfo[]) =>
+    finalizePdfCache(cacheDir, filePath, slides)
+  );
 
   ipcMain.handle('media:check-exists', (_ev, paths: string[]) => {
     const result: Record<string, boolean> = {};
@@ -200,6 +258,10 @@ function registerIpcHandlers(): void {
 
   ipcMain.on('output:telemetry', (_ev, telemetry: OutputTelemetry) => {
     controlWindow?.webContents.send('output:telemetry', telemetry);
+  });
+
+  ipcMain.on('output:bgm-telemetry', (_ev, telemetry: BgmTelemetry) => {
+    controlWindow?.webContents.send('output:bgm-telemetry', telemetry);
   });
 
   ipcMain.on('output:video-ended', (_ev, payload: { mediaId?: string; cueId?: string; endAction?: EndAction }) => {

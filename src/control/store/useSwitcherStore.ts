@@ -1,15 +1,23 @@
 import { create } from 'zustand';
 import type {
+  AudioTrack,
+  BgmState,
+  BgmTelemetry,
   CueItem,
   DisplayInfo,
   LayerContent,
   LivePptStatus,
+  LogoOverlayConfig,
+  LowerThirdPreset,
   MediaItem,
   MediaType,
   OutputConfig,
   OutputStateSnapshot,
   OutputTelemetry,
+  OverlayState,
   ShowFileData,
+  SlideInfo,
+  StandbyConfig,
   TransitionType,
 } from '../../shared/types';
 
@@ -25,6 +33,16 @@ export function getFileBaseName(filePath: string): string {
 export function inferMediaType(filePath: string): MediaType | null {
   const lower = filePath.toLowerCase();
   if (lower.endsWith('.pptx') || lower.endsWith('.ppt')) return 'ppt';
+  if (lower.endsWith('.pdf')) return 'pdf';
+  if (
+    lower.endsWith('.png') ||
+    lower.endsWith('.jpg') ||
+    lower.endsWith('.jpeg') ||
+    lower.endsWith('.webp') ||
+    lower.endsWith('.gif')
+  ) {
+    return 'image';
+  }
   if (
     lower.endsWith('.mp4') ||
     lower.endsWith('.mov') ||
@@ -35,6 +53,22 @@ export function inferMediaType(filePath: string): MediaType | null {
     return 'video';
   }
   return null;
+}
+
+export function isAudioFile(filePath: string): boolean {
+  const lower = filePath.toLowerCase();
+  return (
+    lower.endsWith('.mp3') ||
+    lower.endsWith('.wav') ||
+    lower.endsWith('.m4a') ||
+    lower.endsWith('.ogg') ||
+    lower.endsWith('.flac') ||
+    lower.endsWith('.aac')
+  );
+}
+
+export function isSlideDeckType(type: MediaType | undefined): boolean {
+  return type === 'ppt' || type === 'pdf' || type === 'slideshow';
 }
 
 export function getAdjacentSlidePaths(media: MediaItem, slideIndex: number): string[] {
@@ -79,8 +113,25 @@ export function buildLayerContent(params: {
     };
   }
 
-  // PowerPoint deck
-  if (media.pptMode === 'live' && livePpt.running && livePpt.mediaId === media.id && livePpt.sourceId) {
+  if (media.type === 'image') {
+    return {
+      kind: 'image',
+      mediaId: media.id,
+      cueId: cue?.id,
+      title: cue?.label ?? media.name,
+      filePath: media.filePath,
+      scaleMode,
+    };
+  }
+
+  // PowerPoint Live Animated Mode
+  if (
+    media.type === 'ppt' &&
+    media.pptMode === 'live' &&
+    livePpt.running &&
+    livePpt.mediaId === media.id &&
+    livePpt.sourceId
+  ) {
     return {
       kind: 'ppt-live',
       mediaId: media.id,
@@ -93,6 +144,7 @@ export function buildLayerContent(params: {
     };
   }
 
+  // Exported PPT slides, PDF pages, or Multi-Image Slideshows
   const slides = media.slides ?? [];
   const clampedIdx = Math.max(1, Math.min(slideIndex || media.lastSlideIndex || 1, Math.max(1, slides.length)));
   const slide = slides.find((s) => s.index === clampedIdx) ?? slides[0];
@@ -109,6 +161,8 @@ export function buildLayerContent(params: {
     scaleMode,
   };
 }
+
+export type InspectorTab = 'program' | 'preview' | 'overlays' | 'bgm';
 
 export interface SwitcherState {
   showName: string;
@@ -135,9 +189,12 @@ export interface SwitcherState {
     slideIndex: number;
   };
 
-  inspectorTarget: 'program' | 'preview';
+  inspectorTarget: InspectorTab;
   displays: DisplayInfo[];
   outputConfig: OutputConfig;
+  overlays: OverlayState;
+  bgm: BgmState;
+  bgmTelemetry: BgmTelemetry;
   telemetry: OutputTelemetry;
   livePpt: LivePptStatus;
 
@@ -147,13 +204,14 @@ export interface SwitcherState {
 
   toast: { text: string; tone: 'info' | 'success' | 'warn' | 'error' } | null;
 
-  // Actions
+  // Core Setters
   setShowName: (name: string) => void;
   setShowFilePath: (path: string | null) => void;
-  setInspectorTarget: (target: 'program' | 'preview') => void;
+  setInspectorTarget: (target: InspectorTab) => void;
   setDisplays: (displays: DisplayInfo[]) => void;
   setOutputConfig: (partial: Partial<OutputConfig>) => void;
   setTelemetry: (telemetry: OutputTelemetry) => void;
+  setBgmTelemetry: (telemetry: BgmTelemetry) => void;
   setLivePpt: (status: LivePptStatus) => void;
   setTransitionDurationMs: (ms: number) => void;
   setAutoPlayOnTake: (val: boolean) => void;
@@ -162,8 +220,12 @@ export interface SwitcherState {
   showToast: (text: string, tone?: 'info' | 'success' | 'warn' | 'error') => void;
   clearToast: () => void;
 
-  // Media Bin
+  // Media Bin (AVP, PPT, PDF, Image, Slideshow)
   addMediaFiles: (paths: string[]) => MediaItem[];
+  createImageSlideshow: (name: string, imagePaths: string[]) => MediaItem | null;
+  addImagesToSlideshow: (mediaId: string, imagePaths: string[]) => void;
+  reorderSlideshowSlide: (mediaId: string, fromIndex: number, toIndex: number) => void;
+  removeSlideshowSlide: (mediaId: string, slideIndex: number) => void;
   updateMediaItem: (id: string, patch: Partial<MediaItem>) => void;
   removeMediaItem: (id: string) => void;
 
@@ -195,6 +257,24 @@ export interface SwitcherState {
   } | null;
   refreshActiveProgramLayer: () => OutputStateSnapshot;
 
+  // Phase 2.1: Overlays & Standby Actions
+  setStandbyConfig: (partial: Partial<StandbyConfig>) => OutputStateSnapshot;
+  toggleStandby: () => OutputStateSnapshot;
+  setLogoOverlay: (partial: Partial<LogoOverlayConfig>) => OutputStateSnapshot;
+  toggleLogoOverlay: () => OutputStateSnapshot;
+  addLowerThirdPreset: (preset: Omit<LowerThirdPreset, 'id'>) => LowerThirdPreset;
+  updateLowerThirdPreset: (id: string, patch: Partial<Omit<LowerThirdPreset, 'id'>>) => OutputStateSnapshot;
+  removeLowerThirdPreset: (id: string) => OutputStateSnapshot;
+  showLowerThirdPreset: (id: string) => OutputStateSnapshot;
+  toggleLowerThird: () => OutputStateSnapshot;
+  hideLowerThird: () => OutputStateSnapshot;
+
+  // Phase 2.3: Independent BGM Audio Deck Actions
+  addAudioTracks: (paths: string[]) => AudioTrack[];
+  updateAudioTrack: (trackId: string, patch: Partial<AudioTrack>) => void;
+  removeAudioTrack: (trackId: string) => void;
+  setBgmConfig: (partial: Partial<Omit<BgmState, 'tracks'>>) => OutputStateSnapshot;
+
   // Snapshot & Show File
   getOutputSnapshot: () => OutputStateSnapshot;
   buildShowFileData: () => ShowFileData;
@@ -213,6 +293,59 @@ const DEFAULT_OUTPUT_CONFIG: OutputConfig = {
   audioDeviceId: 'default',
   masterVolume: 1,
   masterMuted: false,
+};
+
+const DEFAULT_OVERLAYS: OverlayState = {
+  standby: {
+    enabled: false,
+    showWhenBlank: true,
+    filePath: null,
+    mediaKind: null,
+    label: '',
+    scaleMode: 'cover',
+  },
+  logo: {
+    enabled: false,
+    filePath: null,
+    position: 'top-right',
+    sizePercent: 10,
+    marginPx: 28,
+    opacity: 0.92,
+  },
+  lowerThird: {
+    enabled: false,
+    activePresetId: 'l3_sample_1',
+    presets: [
+      {
+        id: 'l3_sample_1',
+        title: 'Opening Remarks',
+        subtitle: 'School Event Program',
+        accent: 'emerald',
+        style: 'bar',
+      },
+    ],
+  },
+};
+
+const DEFAULT_BGM: BgmState = {
+  tracks: [],
+  activeTrackId: null,
+  playing: false,
+  volume: 0.75,
+  muted: false,
+  loop: true,
+  fadeDurationMs: 1000,
+  autoDuck: true,
+  duckLevel: 0.2,
+  muteOnFtb: true,
+};
+
+const DEFAULT_BGM_TELEMETRY: BgmTelemetry = {
+  trackId: null,
+  currentTime: 0,
+  duration: 0,
+  playing: false,
+  ducked: false,
 };
 
 const BLACK_LAYER: LayerContent = { kind: 'black', scaleMode: 'contain' };
@@ -244,7 +377,13 @@ function makeSnapshot(state: SwitcherState): OutputStateSnapshot {
     transitionToken: state.program.transitionToken,
     ftb: state.program.ftb,
     outputConfig: state.outputConfig,
+    overlays: state.overlays,
+    bgm: state.bgm,
   };
+}
+
+function reindexSlides(slides: SlideInfo[]): SlideInfo[] {
+  return slides.map((s, idx) => ({ ...s, index: idx + 1 }));
 }
 
 export const useSwitcherStore = create<SwitcherState>((set, get) => ({
@@ -275,6 +414,9 @@ export const useSwitcherStore = create<SwitcherState>((set, get) => ({
   inspectorTarget: 'preview',
   displays: [],
   outputConfig: { ...DEFAULT_OUTPUT_CONFIG },
+  overlays: structuredClone(DEFAULT_OVERLAYS),
+  bgm: structuredClone(DEFAULT_BGM),
+  bgmTelemetry: { ...DEFAULT_BGM_TELEMETRY },
   telemetry: { ...DEFAULT_TELEMETRY },
   livePpt: { ...DEFAULT_LIVE_PPT },
 
@@ -304,7 +446,6 @@ export const useSwitcherStore = create<SwitcherState>((set, get) => ({
   setOutputConfig: (partial) =>
     set((state) => {
       const nextConfig = { ...state.outputConfig, ...partial };
-      // If global scaleMode changed and active layer has no cue override, keep active layer synced
       const activeKey = state.program.activeLayer === 'A' ? 'layerA' : 'layerB';
       const activeCue = state.rundown.find((c) => c.id === state.program.cueId);
       const nextActiveLayer =
@@ -321,10 +462,17 @@ export const useSwitcherStore = create<SwitcherState>((set, get) => ({
     }),
 
   setTelemetry: (telemetry) => set({ telemetry }),
+  setBgmTelemetry: (bgmTelemetry) =>
+    set((state) => ({
+      bgmTelemetry,
+      bgm: {
+        ...state.bgm,
+        playing: bgmTelemetry.playing,
+      },
+    })),
 
   setLivePpt: (livePpt) =>
     set((state) => {
-      // Update lastSlideIndex on the live PPT media item
       const mediaBin = livePpt.mediaId
         ? state.mediaBin.map((m) =>
             m.id === livePpt.mediaId
@@ -356,7 +504,6 @@ export const useSwitcherStore = create<SwitcherState>((set, get) => ({
     for (const filePath of paths) {
       const type = inferMediaType(filePath);
       if (!type) continue;
-      // Avoid duplicate identical paths in Media Bin (both existing and within this batch)
       if (
         existing.some((m) => m.filePath.toLowerCase() === filePath.toLowerCase()) ||
         added.some((m) => m.filePath.toLowerCase() === filePath.toLowerCase())
@@ -377,9 +524,16 @@ export const useSwitcherStore = create<SwitcherState>((set, get) => ({
               slides: [],
               slideCount: 0,
             }
-          : {
-              playable: true,
-            }),
+          : type === 'pdf'
+            ? {
+                lastSlideIndex: 1,
+                exportStatus: 'idle',
+                slides: [],
+                slideCount: 0,
+              }
+            : type === 'video'
+              ? { playable: true }
+              : {}),
       };
       added.push(item);
     }
@@ -390,6 +544,89 @@ export const useSwitcherStore = create<SwitcherState>((set, get) => ({
       }));
     }
     return added;
+  },
+
+  createImageSlideshow: (name, imagePaths) => {
+    const valid = imagePaths.filter((p) => inferMediaType(p) === 'image');
+    if (valid.length === 0) return null;
+
+    const slides: SlideInfo[] = valid.map((p, idx) => ({
+      index: idx + 1,
+      imagePath: p,
+      title: getFileBaseName(p).replace(/\.[^.]+$/, ''),
+      notes: '',
+    }));
+
+    const item: MediaItem = {
+      id: makeId('slideshow'),
+      name: name.trim() || `Image Slideshow (${slides.length})`,
+      filePath: valid[0],
+      type: 'slideshow',
+      addedAt: Date.now(),
+      slides,
+      slideCount: slides.length,
+      lastSlideIndex: 1,
+      exportStatus: 'ready',
+    };
+
+    set((state) => ({
+      mediaBin: [...state.mediaBin, item],
+    }));
+    return item;
+  },
+
+  addImagesToSlideshow: (mediaId, imagePaths) => {
+    const valid = imagePaths.filter((p) => inferMediaType(p) === 'image');
+    if (valid.length === 0) return;
+
+    set((state) => ({
+      mediaBin: state.mediaBin.map((m) => {
+        if (m.id !== mediaId || m.type !== 'slideshow') return m;
+        const current = m.slides ?? [];
+        const appended: SlideInfo[] = valid.map((p, i) => ({
+          index: current.length + i + 1,
+          imagePath: p,
+          title: getFileBaseName(p).replace(/\.[^.]+$/, ''),
+          notes: '',
+        }));
+        const nextSlides = reindexSlides([...current, ...appended]);
+        return { ...m, slides: nextSlides, slideCount: nextSlides.length };
+      }),
+    }));
+  },
+
+  reorderSlideshowSlide: (mediaId, fromIndex, toIndex) => {
+    set((state) => ({
+      mediaBin: state.mediaBin.map((m) => {
+        if (m.id !== mediaId || m.type !== 'slideshow' || !m.slides) return m;
+        if (
+          fromIndex === toIndex ||
+          fromIndex < 0 ||
+          toIndex < 0 ||
+          fromIndex >= m.slides.length ||
+          toIndex >= m.slides.length
+        ) {
+          return m;
+        }
+        const next = [...m.slides];
+        const [moved] = next.splice(fromIndex, 1);
+        next.splice(toIndex, 0, moved);
+        const reindexed = reindexSlides(next);
+        return { ...m, slides: reindexed, slideCount: reindexed.length };
+      }),
+    }));
+  },
+
+  removeSlideshowSlide: (mediaId, slideIndex) => {
+    set((state) => ({
+      mediaBin: state.mediaBin.map((m) => {
+        if (m.id !== mediaId || m.type !== 'slideshow' || !m.slides) return m;
+        const filtered = m.slides.filter((s) => s.index !== slideIndex);
+        const reindexed = reindexSlides(filtered);
+        const last = Math.max(1, Math.min(m.lastSlideIndex ?? 1, Math.max(1, reindexed.length)));
+        return { ...m, slides: reindexed, slideCount: reindexed.length, lastSlideIndex: last };
+      }),
+    }));
   },
 
   updateMediaItem: (id, patch) =>
@@ -523,18 +760,17 @@ export const useSwitcherStore = create<SwitcherState>((set, get) => ({
       livePpt: state.livePpt,
     });
 
-    // Preserve lastSlideIndex for outgoing PPT AND incoming PPT
+    // Preserve lastSlideIndex for outgoing & incoming slide decks (PPT, PDF, Image Slideshow)
     const updatedMediaBin = state.mediaBin.map((m) => {
-      if (m.id === state.program.mediaId && m.type === 'ppt') {
+      if (m.id === state.program.mediaId && isSlideDeckType(m.type)) {
         return { ...m, lastSlideIndex: state.program.slideIndex };
       }
-      if (m.id === previewMedia?.id && m.type === 'ppt') {
+      if (m.id === previewMedia?.id && isSlideDeckType(m.type)) {
         return { ...m, lastSlideIndex: nextContent.slideIndex ?? state.preview.slideIndex };
       }
       return m;
     });
 
-    // Optional Auto-Advance Preview to the next Rundown cue after taking a Rundown cue
     let nextPreview = state.preview;
     if (state.autoAdvancePreview && previewCue) {
       const idx = state.rundown.findIndex((c) => c.id === previewCue.id);
@@ -553,6 +789,10 @@ export const useSwitcherStore = create<SwitcherState>((set, get) => ({
       mediaBin: updatedMediaBin,
       preview: nextPreview,
       inspectorTarget: 'program',
+      // Taking a new source automatically lifts FTB and live Standby curtain
+      overlays: state.overlays.standby.enabled
+        ? { ...state.overlays, standby: { ...state.overlays.standby, enabled: false } }
+        : state.overlays,
       program: {
         ...state.program,
         activeLayer: nextActiveLayer,
@@ -560,7 +800,7 @@ export const useSwitcherStore = create<SwitcherState>((set, get) => ({
         layerB: nextActiveLayer === 'B' ? nextContent : state.program.layerB,
         transitionType: transition,
         transitionToken: state.program.transitionToken + 1,
-        ftb: false, // Taking a new source automatically lifts FTB
+        ftb: false,
         mediaId: previewMedia?.id ?? null,
         cueId: previewCue?.id ?? null,
         slideIndex: nextContent.slideIndex ?? 1,
@@ -590,10 +830,7 @@ export const useSwitcherStore = create<SwitcherState>((set, get) => ({
     return makeSnapshot(get());
   },
 
-  toggleFtb: () => {
-    const next = !get().program.ftb;
-    return get().setFtb(next);
-  },
+  toggleFtb: () => get().setFtb(!get().program.ftb),
 
   setFtb: (val) => {
     set((state) => ({ program: { ...state.program, ftb: val } }));
@@ -603,7 +840,7 @@ export const useSwitcherStore = create<SwitcherState>((set, get) => ({
   gotoProgramSlide: (slideIndex) => {
     const state = get();
     const media = state.mediaBin.find((m) => m.id === state.program.mediaId);
-    if (!media || media.type !== 'ppt') return null;
+    if (!media || !isSlideDeckType(media.type)) return null;
 
     const slides = media.slides ?? [];
     if (slides.length === 0) return null;
@@ -640,10 +877,7 @@ export const useSwitcherStore = create<SwitcherState>((set, get) => ({
     };
   },
 
-  stepProgramSlide: (delta) => {
-    const current = get().program.slideIndex;
-    return get().gotoProgramSlide(current + delta);
-  },
+  stepProgramSlide: (delta) => get().gotoProgramSlide(get().program.slideIndex + delta),
 
   refreshActiveProgramLayer: () => {
     const state = get();
@@ -667,18 +901,228 @@ export const useSwitcherStore = create<SwitcherState>((set, get) => ({
     return makeSnapshot(get());
   },
 
+  // ---------- Phase 2.1: Overlays & Standby ----------
+
+  setStandbyConfig: (partial) => {
+    set((state) => ({
+      overlays: {
+        ...state.overlays,
+        standby: { ...state.overlays.standby, ...partial },
+      },
+    }));
+    return makeSnapshot(get());
+  },
+
+  toggleStandby: () => {
+    const current = get().overlays.standby;
+    if (!current.filePath) {
+      return makeSnapshot(get());
+    }
+    set((state) => ({
+      overlays: {
+        ...state.overlays,
+        standby: { ...state.overlays.standby, enabled: !state.overlays.standby.enabled },
+      },
+      // Turning Standby ON lifts FTB so audience sees Standby immediately
+      program: !state.overlays.standby.enabled
+        ? { ...state.program, ftb: false }
+        : state.program,
+    }));
+    return makeSnapshot(get());
+  },
+
+  setLogoOverlay: (partial) => {
+    set((state) => ({
+      overlays: {
+        ...state.overlays,
+        logo: { ...state.overlays.logo, ...partial },
+      },
+    }));
+    return makeSnapshot(get());
+  },
+
+  toggleLogoOverlay: () => {
+    const logo = get().overlays.logo;
+    if (!logo.filePath) return makeSnapshot(get());
+    return get().setLogoOverlay({ enabled: !logo.enabled });
+  },
+
+  addLowerThirdPreset: (preset) => {
+    const created: LowerThirdPreset = {
+      ...preset,
+      id: makeId('l3'),
+    };
+    set((state) => ({
+      overlays: {
+        ...state.overlays,
+        lowerThird: {
+          ...state.overlays.lowerThird,
+          activePresetId: state.overlays.lowerThird.activePresetId ?? created.id,
+          presets: [...state.overlays.lowerThird.presets, created],
+        },
+      },
+    }));
+    return created;
+  },
+
+  updateLowerThirdPreset: (id, patch) => {
+    set((state) => ({
+      overlays: {
+        ...state.overlays,
+        lowerThird: {
+          ...state.overlays.lowerThird,
+          presets: state.overlays.lowerThird.presets.map((p) => (p.id === id ? { ...p, ...patch } : p)),
+        },
+      },
+    }));
+    return makeSnapshot(get());
+  },
+
+  removeLowerThirdPreset: (id) => {
+    set((state) => {
+      const remaining = state.overlays.lowerThird.presets.filter((p) => p.id !== id);
+      const wasActive = state.overlays.lowerThird.activePresetId === id;
+      return {
+        overlays: {
+          ...state.overlays,
+          lowerThird: {
+            ...state.overlays.lowerThird,
+            enabled: wasActive ? false : state.overlays.lowerThird.enabled,
+            activePresetId: wasActive ? remaining[0]?.id ?? null : state.overlays.lowerThird.activePresetId,
+            presets: remaining,
+          },
+        },
+      };
+    });
+    return makeSnapshot(get());
+  },
+
+  showLowerThirdPreset: (id) => {
+    set((state) => ({
+      overlays: {
+        ...state.overlays,
+        lowerThird: {
+          ...state.overlays.lowerThird,
+          enabled: true,
+          activePresetId: id,
+        },
+      },
+    }));
+    return makeSnapshot(get());
+  },
+
+  toggleLowerThird: () => {
+    set((state) => {
+      const hasPreset = state.overlays.lowerThird.presets.length > 0;
+      if (!hasPreset) return state;
+      return {
+        overlays: {
+          ...state.overlays,
+          lowerThird: {
+            ...state.overlays.lowerThird,
+            enabled: !state.overlays.lowerThird.enabled,
+            activePresetId: state.overlays.lowerThird.activePresetId ?? state.overlays.lowerThird.presets[0].id,
+          },
+        },
+      };
+    });
+    return makeSnapshot(get());
+  },
+
+  hideLowerThird: () => {
+    set((state) => ({
+      overlays: {
+        ...state.overlays,
+        lowerThird: { ...state.overlays.lowerThird, enabled: false },
+      },
+    }));
+    return makeSnapshot(get());
+  },
+
+  // ---------- Phase 2.3: Independent Audio / BGM Deck ----------
+
+  addAudioTracks: (paths) => {
+    const existing = get().bgm.tracks;
+    const added: AudioTrack[] = [];
+    for (const filePath of paths) {
+      if (!isAudioFile(filePath)) continue;
+      if (
+        existing.some((t) => t.filePath.toLowerCase() === filePath.toLowerCase()) ||
+        added.some((t) => t.filePath.toLowerCase() === filePath.toLowerCase())
+      ) {
+        continue;
+      }
+      added.push({
+        id: makeId('bgm'),
+        name: getFileBaseName(filePath).replace(/\.[^.]+$/, ''),
+        filePath,
+        loop: true,
+        volume: 1,
+      });
+    }
+    if (added.length > 0) {
+      set((state) => ({
+        bgm: {
+          ...state.bgm,
+          activeTrackId: state.bgm.activeTrackId ?? added[0].id,
+          tracks: [...state.bgm.tracks, ...added],
+        },
+      }));
+    }
+    return added;
+  },
+
+  updateAudioTrack: (trackId, patch) =>
+    set((state) => ({
+      bgm: {
+        ...state.bgm,
+        tracks: state.bgm.tracks.map((t) => (t.id === trackId ? { ...t, ...patch } : t)),
+      },
+    })),
+
+  removeAudioTrack: (trackId) =>
+    set((state) => {
+      const remaining = state.bgm.tracks.filter((t) => t.id !== trackId);
+      const wasActive = state.bgm.activeTrackId === trackId;
+      return {
+        bgm: {
+          ...state.bgm,
+          tracks: remaining,
+          activeTrackId: wasActive ? remaining[0]?.id ?? null : state.bgm.activeTrackId,
+          playing: wasActive ? false : state.bgm.playing,
+        },
+      };
+    }),
+
+  setBgmConfig: (partial) => {
+    set((state) => ({
+      bgm: { ...state.bgm, ...partial },
+    }));
+    return makeSnapshot(get());
+  },
+
+  // ---------- Snapshot & Show Persistence ----------
+
   getOutputSnapshot: () => makeSnapshot(get()),
 
   buildShowFileData: () => {
     const state = get();
     const { isLive: _ignored, ...persistedOutput } = state.outputConfig;
+    const { playing: _bgmPlaying, ...persistedBgm } = state.bgm;
     return {
-      version: 1,
+      version: 2,
       name: state.showName,
       savedAt: new Date().toISOString(),
       mediaBin: state.mediaBin.map((m) => ({
         ...m,
-        exportStatus: m.type === 'ppt' ? (m.slides && m.slides.length > 0 ? 'ready' : 'idle') : undefined,
+        exportStatus:
+          m.type === 'ppt' || m.type === 'pdf'
+            ? m.slides && m.slides.length > 0
+              ? 'ready'
+              : 'idle'
+            : m.type === 'slideshow'
+              ? 'ready'
+              : undefined,
         exportProgress: undefined,
       })),
       rundown: state.rundown,
@@ -687,6 +1131,8 @@ export const useSwitcherStore = create<SwitcherState>((set, get) => ({
       autoPlayOnTake: state.autoPlayOnTake,
       autoAdvancePreview: state.autoAdvancePreview,
       directLiveSlideNav: state.directLiveSlideNav,
+      overlays: state.overlays,
+      bgm: persistedBgm,
     };
   },
 
@@ -701,6 +1147,10 @@ export const useSwitcherStore = create<SwitcherState>((set, get) => ({
         ...data.outputConfig,
         isLive: state.outputConfig.isLive,
       },
+      overlays: data.overlays ? structuredClone(data.overlays) : structuredClone(DEFAULT_OVERLAYS),
+      bgm: data.bgm
+        ? { ...structuredClone(DEFAULT_BGM), ...structuredClone(data.bgm), playing: false }
+        : structuredClone(DEFAULT_BGM),
       program: {
         ...state.program,
         transitionDurationMs: data.transitionDurationMs ?? 500,
@@ -719,6 +1169,9 @@ export const useSwitcherStore = create<SwitcherState>((set, get) => ({
       mediaBin: [],
       rundown: [],
       preview: { mediaId: null, cueId: null, slideIndex: 1 },
+      overlays: structuredClone(DEFAULT_OVERLAYS),
+      bgm: structuredClone(DEFAULT_BGM),
+      bgmTelemetry: { ...DEFAULT_BGM_TELEMETRY },
       program: {
         ...state.program,
         activeLayer: 'A',

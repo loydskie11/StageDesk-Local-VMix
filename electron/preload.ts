@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
 import { buildMediaUrl } from '../src/shared/mapping';
 import type {
+  BgmTelemetry,
   DisplayInfo,
   EndAction,
   LivePptStatus,
@@ -8,6 +9,7 @@ import type {
   OutputTelemetry,
   PptExportProgressEvent,
   ShowFileData,
+  SlideInfo,
   StageDeskAPI,
 } from '../src/shared/types';
 
@@ -19,12 +21,21 @@ function subscribe<T>(channel: string, cb: (payload: T) => void): () => void {
 
 const api: StageDeskAPI = {
   selectMediaFiles: () => ipcRenderer.invoke('media:select-files'),
+  selectImageFiles: (multi = true) => ipcRenderer.invoke('media:select-images', multi),
+  selectStandbyFile: () => ipcRenderer.invoke('media:select-standby'),
+  selectAudioFiles: () => ipcRenderer.invoke('media:select-audio'),
   getPathForFile: (file: File) => webUtils.getPathForFile(file),
   checkFilesExist: (paths: string[]) => ipcRenderer.invoke('media:check-exists', paths),
   saveShowFile: (data: ShowFileData, existingPath?: string | null) =>
     ipcRenderer.invoke('show:save', data, existingPath),
   openShowFile: () => ipcRenderer.invoke('show:open'),
   getMediaUrl: (filePath: string) => buildMediaUrl(filePath),
+
+  checkPdfCache: (filePath: string) => ipcRenderer.invoke('pdf:check-cache', filePath),
+  savePdfCachePage: (cacheDir: string, pageIndex: number, pngBytes: Uint8Array) =>
+    ipcRenderer.invoke('pdf:save-page', cacheDir, pageIndex, pngBytes),
+  finalizePdfCache: (cacheDir: string, filePath: string, slides: SlideInfo[]) =>
+    ipcRenderer.invoke('pdf:finalize-cache', cacheDir, filePath, slides),
 
   getDisplays: () => ipcRenderer.invoke('displays:list'),
   openOutput: (options) => ipcRenderer.invoke('output:open', options),
@@ -38,6 +49,8 @@ const api: StageDeskAPI = {
   notifyOutputReady: () => ipcRenderer.send('output:ready'),
   reportOutputTelemetry: (telemetry: OutputTelemetry) => ipcRenderer.send('output:telemetry', telemetry),
   onOutputTelemetry: (cb) => subscribe<OutputTelemetry>('output:telemetry', cb),
+  reportBgmTelemetry: (telemetry: BgmTelemetry) => ipcRenderer.send('output:bgm-telemetry', telemetry),
+  onBgmTelemetry: (cb) => subscribe<BgmTelemetry>('output:bgm-telemetry', cb),
   notifyVideoEnded: (payload: { mediaId?: string; cueId?: string; endAction?: EndAction }) =>
     ipcRenderer.send('output:video-ended', payload),
   onVideoEnded: (cb) => subscribe<{ mediaId?: string; cueId?: string; endAction?: EndAction }>('output:video-ended', cb),

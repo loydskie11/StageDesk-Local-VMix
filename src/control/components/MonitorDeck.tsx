@@ -1,25 +1,29 @@
 import React, { useEffect, useRef } from 'react';
 import {
   FastForward,
+  FileText,
+  Film,
   Pause,
   Play,
+  Presentation,
+  Radio,
   RotateCcw,
   Scissors,
   Sparkles,
+  Tv,
   Volume2,
   VolumeX,
-  Presentation,
-  Film,
-  Radio,
 } from 'lucide-react';
-import { useSwitcherStore } from '../store/useSwitcherStore';
+import { isSlideDeckType, useSwitcherStore } from '../store/useSwitcherStore';
 import { buildMediaUrl, formatTimecode, scaleModeToObjectFit } from '../../shared/mapping';
+import { OverlayLayer } from '../../output/OverlayLayer';
 import type { LayerContent, ScaleMode } from '../../shared/types';
 
 interface MonitorDeckProps {
   onCut: () => void;
   onFade: () => void;
   onToggleFtb: () => void;
+  onToggleStandby: () => void;
   onClearBlack: () => void;
   onVideoPlay: () => void;
   onVideoPause: () => void;
@@ -88,6 +92,7 @@ export const MonitorDeck: React.FC<MonitorDeckProps> = ({
   onCut,
   onFade,
   onToggleFtb,
+  onToggleStandby,
   onClearBlack,
   onVideoPlay,
   onVideoPause,
@@ -99,6 +104,7 @@ export const MonitorDeck: React.FC<MonitorDeckProps> = ({
   const rundown = useSwitcherStore((s) => s.rundown);
   const preview = useSwitcherStore((s) => s.preview);
   const program = useSwitcherStore((s) => s.program);
+  const overlays = useSwitcherStore((s) => s.overlays);
   const telemetry = useSwitcherStore((s) => s.telemetry);
   const outputConfig = useSwitcherStore((s) => s.outputConfig);
   const livePpt = useSwitcherStore((s) => s.livePpt);
@@ -112,6 +118,8 @@ export const MonitorDeck: React.FC<MonitorDeckProps> = ({
   const setDirectLiveSlideNav = useSwitcherStore((s) => s.setDirectLiveSlideNav);
   const setOutputConfig = useSwitcherStore((s) => s.setOutputConfig);
   const setInspectorTarget = useSwitcherStore((s) => s.setInspectorTarget);
+  const toggleLogoOverlay = useSwitcherStore((s) => s.toggleLogoOverlay);
+  const toggleLowerThird = useSwitcherStore((s) => s.toggleLowerThird);
 
   const programMirrorVideoRef = useRef<HTMLVideoElement | null>(null);
 
@@ -122,7 +130,6 @@ export const MonitorDeck: React.FC<MonitorDeckProps> = ({
   const activeLayerContent: LayerContent = program.activeLayer === 'A' ? program.layerA : program.layerB;
   const programMedia = mediaBin.find((m) => m.id === program.mediaId);
 
-  // Keep muted Program mini-monitor video gently synced to Display 2 telemetry
   useEffect(() => {
     const v = programMirrorVideoRef.current;
     if (!v || activeLayerContent.kind !== 'video') return;
@@ -140,7 +147,7 @@ export const MonitorDeck: React.FC<MonitorDeckProps> = ({
   }, [telemetry, activeLayerContent.kind, activeLayerContent.mediaId]);
 
   const previewSlide =
-    previewMedia?.type === 'ppt'
+    previewMedia && isSlideDeckType(previewMedia.type)
       ? previewMedia.slides?.find((s) => s.index === preview.slideIndex) ?? previewMedia.slides?.[0]
       : undefined;
 
@@ -164,7 +171,7 @@ export const MonitorDeck: React.FC<MonitorDeckProps> = ({
   const durationPresets = [250, 500, 1000, 1500];
 
   return (
-    <section className="grid shrink-0 grid-cols-[1fr_210px_1fr] gap-3 border-b border-zinc-800 bg-zinc-950 p-3">
+    <section className="grid shrink-0 grid-cols-[1fr_220px_1fr] gap-3 border-b border-zinc-800 bg-zinc-950 p-3">
       {/* LEFT: PREVIEW MONITOR (GREEN) */}
       <div
         onClick={() => setInspectorTarget('preview')}
@@ -176,14 +183,16 @@ export const MonitorDeck: React.FC<MonitorDeckProps> = ({
               PREVIEW
             </span>
             <span className="truncate text-xs font-semibold text-emerald-100">
-              {previewCue?.label ?? previewMedia?.name ?? 'Empty — Select an AVP or PPT below'}
+              {previewCue?.label ?? previewMedia?.name ?? 'Empty — Select an AVP, PPT, PDF, or Image'}
             </span>
           </div>
-          {previewMedia?.type === 'ppt' && (
+          {previewMedia && isSlideDeckType(previewMedia.type) && (
             <span className="shrink-0 rounded bg-zinc-900/80 px-1.5 py-0.5 font-mono text-[11px] text-emerald-300">
               {previewIsLivePpt
                 ? `LIVE PPT • ${livePpt.currentSlide}/${livePpt.totalSlides || previewMedia.slideCount || '?'}`
-                : `Slide ${preview.slideIndex}/${previewMedia.slideCount || previewMedia.slides?.length || 0}`}
+                : `${previewMedia.type === 'pdf' ? 'Page' : 'Slide'} ${preview.slideIndex}/${
+                    previewMedia.slideCount || previewMedia.slides?.length || 0
+                  }`}
             </span>
           )}
           {previewMedia?.type === 'video' && previewMedia.duration && (
@@ -213,11 +222,21 @@ export const MonitorDeck: React.FC<MonitorDeckProps> = ({
             />
           )}
 
+          {previewMedia?.type === 'image' && (
+            <img
+              src={buildMediaUrl(previewMedia.filePath)}
+              alt={previewMedia.name}
+              draggable={false}
+              className="h-full w-full select-none"
+              style={{ objectFit: scaleModeToObjectFit(previewScale) }}
+            />
+          )}
+
           {previewIsLivePpt && livePpt.sourceId && (
             <LiveStreamPreview sourceId={livePpt.sourceId} scaleMode={previewScale} />
           )}
 
-          {previewMedia?.type === 'ppt' && !previewIsLivePpt && previewSlide && (
+          {previewMedia && isSlideDeckType(previewMedia.type) && !previewIsLivePpt && previewSlide && (
             <img
               src={buildMediaUrl(previewSlide.imagePath)}
               alt={previewSlide.title}
@@ -227,13 +246,17 @@ export const MonitorDeck: React.FC<MonitorDeckProps> = ({
             />
           )}
 
-          {previewMedia?.type === 'ppt' && !previewIsLivePpt && !previewSlide && (
+          {previewMedia && isSlideDeckType(previewMedia.type) && !previewIsLivePpt && !previewSlide && (
             <div className="flex flex-col items-center gap-1.5 text-zinc-400 px-4 text-center">
-              <Presentation className="h-7 w-7 text-amber-400" />
+              {previewMedia.type === 'pdf' ? (
+                <FileText className="h-7 w-7 text-rose-400" />
+              ) : (
+                <Presentation className="h-7 w-7 text-amber-400" />
+              )}
               <span className="text-xs">
                 {previewMedia.exportStatus === 'exporting'
-                  ? `Exporting slides via PowerPoint (${previewMedia.exportProgress?.current ?? 0}/${previewMedia.exportProgress?.total ?? '?'})...`
-                  : previewMedia.exportError || 'No slides exported yet'}
+                  ? `Rendering (${previewMedia.exportProgress?.current ?? 0}/${previewMedia.exportProgress?.total ?? '?'})...`
+                  : previewMedia.exportError || 'No slides ready yet'}
               </span>
             </div>
           )}
@@ -246,33 +269,41 @@ export const MonitorDeck: React.FC<MonitorDeckProps> = ({
                 ? previewMedia.pptMode === 'live'
                   ? 'Mode: Live Animated PowerPoint'
                   : 'Mode: Instant Exported Slides'
-                : `AVP • Scale: ${previewScale.toUpperCase()}`
+                : previewMedia.type === 'pdf'
+                  ? 'Canva / PDF Deck'
+                  : previewMedia.type === 'slideshow'
+                    ? 'Image Slideshow'
+                    : previewMedia.type === 'image'
+                      ? 'Still Graphic / Poster'
+                      : `AVP • Scale: ${previewScale.toUpperCase()}`
               : 'Ready to cue'}
           </span>
           <span className="font-mono text-zinc-500">Enter = CUT • Space = FADE</span>
         </div>
       </div>
 
-      {/* CENTER: TRANSITION STRIP */}
-      <div className="flex flex-col justify-between gap-2 rounded-lg border border-zinc-800 bg-zinc-900/90 p-2.5">
-        <div className="flex flex-col gap-2">
-          <button
-            onClick={onCut}
-            className="flex h-11 items-center justify-center gap-2 rounded-md bg-zinc-100 text-sm font-black tracking-wider text-zinc-950 shadow hover:bg-white active:scale-[0.98] transition"
-            title="Instant Cut Preview to Program (Enter / F1)"
-          >
-            <Scissors className="h-4 w-4" />
-            <span>CUT</span>
-          </button>
+      {/* CENTER: TRANSITION & OVERLAY QUICK STRIP */}
+      <div className="flex flex-col justify-between gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900/90 p-2.5">
+        <div className="flex flex-col gap-1.5">
+          <div className="grid grid-cols-2 gap-1.5">
+            <button
+              onClick={onCut}
+              className="flex h-10 items-center justify-center gap-1.5 rounded-md bg-zinc-100 text-xs font-black tracking-wider text-zinc-950 shadow hover:bg-white active:scale-[0.98] transition"
+              title="Instant Cut Preview to Program (Enter / F1)"
+            >
+              <Scissors className="h-3.5 w-3.5" />
+              <span>CUT</span>
+            </button>
 
-          <button
-            onClick={onFade}
-            className="flex h-11 items-center justify-center gap-2 rounded-md bg-emerald-600 text-sm font-black tracking-wider text-white shadow hover:bg-emerald-500 active:scale-[0.98] transition"
-            title="Smooth Crossfade Preview to Program (Space / F2)"
-          >
-            <Sparkles className="h-4 w-4" />
-            <span>FADE</span>
-          </button>
+            <button
+              onClick={onFade}
+              className="flex h-10 items-center justify-center gap-1.5 rounded-md bg-emerald-600 text-xs font-black tracking-wider text-white shadow hover:bg-emerald-500 active:scale-[0.98] transition"
+              title="Smooth Crossfade Preview to Program (Space / F2)"
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              <span>FADE</span>
+            </button>
+          </div>
 
           {/* Fade Duration Presets */}
           <div className="grid grid-cols-4 gap-1">
@@ -280,7 +311,7 @@ export const MonitorDeck: React.FC<MonitorDeckProps> = ({
               <button
                 key={ms}
                 onClick={() => setTransitionDurationMs(ms)}
-                className={`rounded py-1 font-mono text-[10px] font-semibold transition ${
+                className={`rounded py-0.5 font-mono text-[10px] font-semibold transition ${
                   program.transitionDurationMs === ms
                     ? 'bg-emerald-500/25 text-emerald-300 border border-emerald-500/50'
                     : 'bg-zinc-950 text-zinc-400 border border-zinc-800 hover:text-zinc-200'
@@ -293,7 +324,7 @@ export const MonitorDeck: React.FC<MonitorDeckProps> = ({
         </div>
 
         {/* Workflow Toggles */}
-        <div className="flex flex-col gap-1.5 border-y border-zinc-800 py-2 text-[11px]">
+        <div className="flex flex-col gap-1 border-y border-zinc-800 py-1.5 text-[11px]">
           <label className="flex items-center justify-between gap-2 text-zinc-300 cursor-pointer">
             <span>Auto-Play AVP</span>
             <input
@@ -323,24 +354,78 @@ export const MonitorDeck: React.FC<MonitorDeckProps> = ({
           </label>
         </div>
 
-        {/* Emergency FTB + Clear */}
-        <div className="flex flex-col gap-1.5">
+        {/* Quick Layer C Overlay Pills */}
+        <div className="grid grid-cols-2 gap-1">
           <button
-            onClick={onToggleFtb}
-            className={`flex h-9 items-center justify-center gap-1.5 rounded-md border text-xs font-extrabold tracking-wider transition ${
-              program.ftb
-                ? 'border-red-400 bg-red-600 text-white animate-pulse'
-                : 'border-red-500/40 bg-red-950/50 text-red-200 hover:bg-red-900/60'
+            onClick={() => {
+              if (!overlays.logo.filePath) {
+                setInspectorTarget('overlays');
+              } else {
+                toggleLogoOverlay();
+                onSyncOutput();
+              }
+            }}
+            className={`rounded border py-1 text-[10px] font-bold transition ${
+              overlays.logo.enabled
+                ? 'border-emerald-400 bg-emerald-500/25 text-emerald-200'
+                : 'border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-zinc-200'
             }`}
-            title="Emergency Fade to Black (F12)"
+            title="Toggle School/Event Logo Overlay"
           >
-            <span>{program.ftb ? 'FTB ACTIVE' : 'FTB (F12)'}</span>
+            LOGO {overlays.logo.enabled ? 'ON' : 'OFF'}
           </button>
+          <button
+            onClick={() => {
+              if (overlays.lowerThird.presets.length === 0) {
+                setInspectorTarget('overlays');
+              } else {
+                toggleLowerThird();
+                onSyncOutput();
+              }
+            }}
+            className={`rounded border py-1 text-[10px] font-bold transition ${
+              overlays.lowerThird.enabled
+                ? 'border-amber-400 bg-amber-500/25 text-amber-200'
+                : 'border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-zinc-200'
+            }`}
+            title="Toggle Animated Lower-Third Title Card"
+          >
+            L3 {overlays.lowerThird.enabled ? 'ON' : 'OFF'}
+          </button>
+        </div>
+
+        {/* STANDBY + FTB + Blank */}
+        <div className="flex flex-col gap-1">
+          <div className="grid grid-cols-2 gap-1">
+            <button
+              onClick={onToggleStandby}
+              className={`flex h-8 items-center justify-center gap-1 rounded-md border text-[10px] font-extrabold tracking-wider transition ${
+                overlays.standby.enabled
+                  ? 'border-sky-400 bg-sky-500 text-zinc-950'
+                  : 'border-sky-500/40 bg-sky-950/40 text-sky-200 hover:bg-sky-900/50'
+              }`}
+              title="Toggle Standby Motion Backdrop (F11)"
+            >
+              <Tv className="h-3 w-3" />
+              <span>STANDBY</span>
+            </button>
+            <button
+              onClick={onToggleFtb}
+              className={`flex h-8 items-center justify-center rounded-md border text-[10px] font-extrabold tracking-wider transition ${
+                program.ftb
+                  ? 'border-red-400 bg-red-600 text-white animate-pulse'
+                  : 'border-red-500/40 bg-red-950/50 text-red-200 hover:bg-red-900/60'
+              }`}
+              title="Emergency Fade to Black (F12)"
+            >
+              <span>{program.ftb ? 'FTB ON' : 'FTB (F12)'}</span>
+            </button>
+          </div>
           <button
             onClick={onClearBlack}
             className="rounded border border-zinc-800 bg-zinc-950 py-1 text-[10px] font-semibold text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200"
           >
-            Fade Program to Blank
+            Clear Program to Blank
           </button>
         </div>
       </div>
@@ -357,13 +442,16 @@ export const MonitorDeck: React.FC<MonitorDeckProps> = ({
               PROGRAM
             </span>
             <span className="truncate text-xs font-semibold text-red-100">
-              {activeLayerContent.title ?? programMedia?.name ?? 'Black / Standby'}
+              {overlays.standby.enabled && overlays.standby.filePath
+                ? `STANDBY — ${overlays.standby.label}`
+                : activeLayerContent.title ?? programMedia?.name ?? 'Black / Standby'}
             </span>
           </div>
           <div className="flex items-center gap-2 shrink-0">
             {activeLayerContent.kind === 'ppt-slide' && (
               <span className="rounded bg-zinc-900/90 px-1.5 py-0.5 font-mono text-[11px] text-red-200">
-                Slide {activeLayerContent.slideIndex}/{activeLayerContent.slideCount}
+                {programMedia?.type === 'pdf' ? 'Page' : 'Slide'} {activeLayerContent.slideIndex}/
+                {activeLayerContent.slideCount}
               </span>
             )}
             {activeLayerContent.kind === 'ppt-live' && (
@@ -397,6 +485,16 @@ export const MonitorDeck: React.FC<MonitorDeckProps> = ({
             />
           )}
 
+          {activeLayerContent.kind === 'image' && activeLayerContent.filePath && (
+            <img
+              src={buildMediaUrl(activeLayerContent.filePath)}
+              alt={activeLayerContent.title ?? 'Program Image'}
+              draggable={false}
+              className="h-full w-full select-none"
+              style={{ objectFit: scaleModeToObjectFit(activeLayerContent.scaleMode) }}
+            />
+          )}
+
           {activeLayerContent.kind === 'ppt-slide' && activeLayerContent.slideImagePath && (
             <img
               src={buildMediaUrl(activeLayerContent.slideImagePath)}
@@ -411,9 +509,17 @@ export const MonitorDeck: React.FC<MonitorDeckProps> = ({
             <LiveStreamPreview sourceId={activeLayerContent.liveSourceId} scaleMode={activeLayerContent.scaleMode} />
           )}
 
+          {/* Live Mirror of Layer C (Standby, Logo Bug, Animated Lower-Third) */}
+          <OverlayLayer
+            overlays={overlays}
+            activeLayerKind={activeLayerContent.kind}
+            transitionDurationMs={350}
+            compact
+          />
+
           {/* FTB Overlay Banner */}
           {program.ftb && (
-            <div className="absolute inset-0 flex items-center justify-center bg-black/85">
+            <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/85">
               <span className="rounded border border-red-500/60 bg-red-950/80 px-3 py-1 font-mono text-xs font-bold tracking-widest text-red-200">
                 FADE TO BLACK ACTIVE
               </span>
@@ -421,13 +527,13 @@ export const MonitorDeck: React.FC<MonitorDeckProps> = ({
           )}
 
           {outputConfig.showTestPattern && (
-            <div className="absolute right-2 top-2 rounded bg-emerald-500/90 px-2 py-0.5 font-mono text-[10px] font-bold text-zinc-950">
+            <div className="absolute right-2 top-2 z-40 rounded bg-emerald-500/90 px-2 py-0.5 font-mono text-[10px] font-bold text-zinc-950">
               TEST GRID ON
             </div>
           )}
 
           {!outputConfig.isLive && (
-            <div className="absolute left-2 bottom-2 rounded bg-zinc-950/85 border border-zinc-700 px-2 py-0.5 text-[10px] text-zinc-300">
+            <div className="absolute left-2 bottom-2 z-40 rounded bg-zinc-950/85 border border-zinc-700 px-2 py-0.5 text-[10px] text-zinc-300">
               Output window closed — click GO LIVE or Test Win
             </div>
           )}

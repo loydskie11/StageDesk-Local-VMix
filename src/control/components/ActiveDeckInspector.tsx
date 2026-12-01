@@ -3,24 +3,39 @@ import {
   AlertTriangle,
   ChevronLeft,
   ChevronRight,
+  FileText,
   Film,
+  Image as ImageIcon,
+  Images,
   Layers,
+  Music,
   Play,
+  Plus,
   Presentation,
   RefreshCw,
-  Square,
   Sparkles,
+  Square,
+  Trash2,
 } from 'lucide-react';
-import { useSwitcherStore } from '../store/useSwitcherStore';
+import { isSlideDeckType, useSwitcherStore } from '../store/useSwitcherStore';
 import { buildMediaUrl, formatTimecode } from '../../shared/mapping';
-import type { EndAction, ScaleMode } from '../../shared/types';
+import type { BgmCommand, EndAction, ScaleMode } from '../../shared/types';
+import { OverlaysPanel } from './OverlaysPanel';
+import { BgmDeckPanel } from './BgmDeckPanel';
 
 interface ActiveDeckInspectorProps {
   onSlideStep: (delta: 1 | -1, target: 'program' | 'preview') => void;
   onSlideGoto: (slideIndex: number, target: 'program' | 'preview') => void;
   onReExportPpt: (mediaId: string) => void;
+  onReRenderPdf: (mediaId: string) => void;
+  onAddSlideshowImages: (mediaId: string) => void;
   onStartLivePpt: (mediaId: string) => void;
   onStopLivePpt: () => void;
+  onPickStandby: () => void;
+  onPickLogo: () => void;
+  onImportAudio: () => void;
+  onDropAudioFiles: (paths: string[]) => void;
+  onBgmCommand: (cmd: BgmCommand) => void;
   onSyncOutput: () => void;
 }
 
@@ -28,8 +43,15 @@ export const ActiveDeckInspector: React.FC<ActiveDeckInspectorProps> = ({
   onSlideStep,
   onSlideGoto,
   onReExportPpt,
+  onReRenderPdf,
+  onAddSlideshowImages,
   onStartLivePpt,
   onStopLivePpt,
+  onPickStandby,
+  onPickLogo,
+  onImportAudio,
+  onDropAudioFiles,
+  onBgmCommand,
   onSyncOutput,
 }) => {
   const inspectorTarget = useSwitcherStore((s) => s.inspectorTarget);
@@ -39,21 +61,32 @@ export const ActiveDeckInspector: React.FC<ActiveDeckInspectorProps> = ({
   const preview = useSwitcherStore((s) => s.preview);
   const program = useSwitcherStore((s) => s.program);
   const livePpt = useSwitcherStore((s) => s.livePpt);
+  const overlays = useSwitcherStore((s) => s.overlays);
+  const bgmTelemetry = useSwitcherStore((s) => s.bgmTelemetry);
+
   const updateMediaItem = useSwitcherStore((s) => s.updateMediaItem);
   const updateCue = useSwitcherStore((s) => s.updateCue);
+  const removeSlideshowSlide = useSwitcherStore((s) => s.removeSlideshowSlide);
+  const reorderSlideshowSlide = useSwitcherStore((s) => s.reorderSlideshowSlide);
   const refreshActiveProgramLayer = useSwitcherStore((s) => s.refreshActiveProgramLayer);
 
-  const targetMediaId = inspectorTarget === 'program' ? program.mediaId : preview.mediaId;
-  const targetCueId = inspectorTarget === 'program' ? program.cueId : preview.cueId;
-  const media = mediaBin.find((m) => m.id === targetMediaId);
-  const cue = rundown.find((c) => c.id === targetCueId);
-
+  const isOverlayTab = inspectorTarget === 'overlays';
+  const isBgmTab = inspectorTarget === 'bgm';
   const isLiveTarget = inspectorTarget === 'program';
+  const deckTarget: 'program' | 'preview' = isLiveTarget ? 'program' : 'preview';
+
+  const targetMediaId = isLiveTarget ? program.mediaId : preview.mediaId;
+  const targetCueId = isLiveTarget ? program.cueId : preview.cueId;
+  const media = !isOverlayTab && !isBgmTab ? mediaBin.find((m) => m.id === targetMediaId) : undefined;
+  const cue = !isOverlayTab && !isBgmTab ? rundown.find((c) => c.id === targetCueId) : undefined;
+
   const activeSlideIndex = isLiveTarget ? program.slideIndex : preview.slideIndex;
   const isThisDeckLiveAnimated =
     media?.type === 'ppt' && livePpt.running && livePpt.mediaId === media.id;
 
   const activeSlideObj = media?.slides?.find((s) => s.index === activeSlideIndex);
+  const anyOverlayActive =
+    overlays.standby.enabled || overlays.logo.enabled || overlays.lowerThird.enabled;
 
   const updateCueAndMaybeSync = (patch: Parameters<typeof updateCue>[1]) => {
     if (!cue) return;
@@ -66,152 +99,224 @@ export const ActiveDeckInspector: React.FC<ActiveDeckInspectorProps> = ({
 
   return (
     <div className="flex h-full flex-col overflow-hidden rounded-lg border border-zinc-800 bg-zinc-900/80">
-      {/* Header with Program / Preview Switcher */}
-      <div className="flex items-center justify-between border-b border-zinc-800 px-3 py-2">
-        <div className="flex items-center gap-2">
-          <h2 className="text-xs font-bold tracking-wider text-zinc-200 uppercase">Deck Control</h2>
-          <div className="flex rounded-md border border-zinc-800 bg-zinc-950 p-0.5 text-[11px]">
-            <button
-              onClick={() => setInspectorTarget('program')}
-              className={`rounded px-2 py-0.5 font-semibold transition ${
-                isLiveTarget ? 'bg-red-600 text-white' : 'text-zinc-400 hover:text-zinc-200'
-              }`}
-            >
-              PROGRAM
-            </button>
-            <button
-              onClick={() => setInspectorTarget('preview')}
-              className={`rounded px-2 py-0.5 font-semibold transition ${
-                !isLiveTarget ? 'bg-emerald-600 text-white' : 'text-zinc-400 hover:text-zinc-200'
-              }`}
-            >
-              PREVIEW
-            </button>
-          </div>
+      {/* Header with 4 Broadcast Tabs */}
+      <div className="flex items-center justify-between gap-2 border-b border-zinc-800 px-3 py-2">
+        <div className="flex items-center gap-1 rounded-md border border-zinc-800 bg-zinc-950 p-0.5 text-[11px]">
+          <button
+            onClick={() => setInspectorTarget('program')}
+            className={`rounded px-2.5 py-1 font-bold transition ${
+              inspectorTarget === 'program' ? 'bg-red-600 text-white' : 'text-zinc-400 hover:text-zinc-200'
+            }`}
+          >
+            PROGRAM
+          </button>
+          <button
+            onClick={() => setInspectorTarget('preview')}
+            className={`rounded px-2.5 py-1 font-bold transition ${
+              inspectorTarget === 'preview' ? 'bg-emerald-600 text-white' : 'text-zinc-400 hover:text-zinc-200'
+            }`}
+          >
+            PREVIEW
+          </button>
+          <button
+            onClick={() => setInspectorTarget('overlays')}
+            className={`flex items-center gap-1.5 rounded px-2.5 py-1 font-bold transition ${
+              inspectorTarget === 'overlays' ? 'bg-amber-600 text-white' : 'text-zinc-400 hover:text-zinc-200'
+            }`}
+          >
+            <Layers className="h-3 w-3" />
+            <span>OVERLAYS</span>
+            {anyOverlayActive && <span className="h-1.5 w-1.5 rounded-full bg-amber-300 animate-pulse" />}
+          </button>
+          <button
+            onClick={() => setInspectorTarget('bgm')}
+            className={`flex items-center gap-1.5 rounded px-2.5 py-1 font-bold transition ${
+              inspectorTarget === 'bgm' ? 'bg-sky-600 text-white' : 'text-zinc-400 hover:text-zinc-200'
+            }`}
+          >
+            <Music className="h-3 w-3" />
+            <span>BGM</span>
+            {bgmTelemetry.playing && <span className="h-1.5 w-1.5 rounded-full bg-emerald-300 animate-pulse" />}
+          </button>
         </div>
 
         {media && (
-          <span className="truncate max-w-60 text-xs text-zinc-400" title={media.filePath}>
+          <span className="truncate max-w-52 text-xs text-zinc-400" title={media.filePath}>
             {cue?.label ?? media.name}
           </span>
         )}
       </div>
 
-      {/* Empty State */}
-      {!media && (
+      {/* TAB: OVERLAYS & STANDBY */}
+      {isOverlayTab && (
+        <OverlaysPanel
+          onPickStandby={onPickStandby}
+          onPickLogo={onPickLogo}
+          onSyncOutput={onSyncOutput}
+        />
+      )}
+
+      {/* TAB: INDEPENDENT AUDIO / BGM DECK */}
+      {isBgmTab && (
+        <BgmDeckPanel
+          onImportAudio={onImportAudio}
+          onDropAudioFiles={onDropAudioFiles}
+          onBgmCommand={onBgmCommand}
+          onSyncOutput={onSyncOutput}
+        />
+      )}
+
+      {/* EMPTY STATE FOR PROGRAM/PREVIEW */}
+      {!isOverlayTab && !isBgmTab && !media && (
         <div className="flex flex-1 flex-col items-center justify-center p-6 text-center text-zinc-500">
           <Layers className="h-8 w-8 opacity-30 mb-2" />
           <p className="text-xs font-medium text-zinc-400">
             No {isLiveTarget ? 'Program' : 'Preview'} media selected
           </p>
           <p className="mt-1 text-[11px] max-w-xs">
-            Select a PowerPoint deck to browse slides or launch Live Animated Mode, or select an AVP video to configure
-            looping, scaling, and end actions.
+            Select a PPT, PDF, Image Slideshow, Poster, or AVP — or switch to <strong>OVERLAYS</strong> for
+            Standby/Logos/Lower-Thirds and <strong>BGM</strong> for background music.
           </p>
         </div>
       )}
 
-      {/* POWERPOINT DECK INSPECTOR */}
-      {media?.type === 'ppt' && (
+      {/* MULTI-SLIDE DECK INSPECTOR (PPT, PDF, OR IMAGE SLIDESHOW) */}
+      {media && isSlideDeckType(media.type) && (
         <div className="flex flex-1 flex-col overflow-hidden">
-          {/* PPT Mode & Navigation Toolbar */}
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 bg-zinc-950/70 px-3 py-2">
-            {/* Mode Switcher */}
+            {/* Left Mode / Action Controls */}
             <div className="flex items-center gap-1.5">
-              <button
-                onClick={() => {
-                  updateMediaItem(media.id, { pptMode: 'slides' });
-                  if (isLiveTarget) {
-                    refreshActiveProgramLayer();
-                    onSyncOutput();
-                  }
-                }}
-                className={`rounded border px-2 py-1 text-[11px] font-semibold transition ${
-                  media.pptMode !== 'live'
-                    ? 'border-emerald-500/60 bg-emerald-500/20 text-emerald-200'
-                    : 'border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-zinc-200'
-                }`}
-              >
-                Exported Slides
-              </button>
-
-              <button
-                onClick={() => {
-                  updateMediaItem(media.id, { pptMode: 'live' });
-                  if (!isThisDeckLiveAnimated) {
-                    onStartLivePpt(media.id);
-                  } else if (isLiveTarget) {
-                    refreshActiveProgramLayer();
-                    onSyncOutput();
-                  }
-                }}
-                className={`flex items-center gap-1 rounded border px-2 py-1 text-[11px] font-semibold transition ${
-                  media.pptMode === 'live'
-                    ? 'border-amber-500/60 bg-amber-500/20 text-amber-200'
-                    : 'border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-zinc-200'
-                }`}
-                title="Run real PowerPoint animations, Morph transitions & embedded slide videos"
-              >
-                <Sparkles className="h-3 w-3" />
-                <span>Live Animated</span>
-              </button>
-
-              {isThisDeckLiveAnimated ? (
-                <button
-                  onClick={onStopLivePpt}
-                  className="flex items-center gap-1 rounded bg-red-600/80 px-2 py-1 text-[11px] font-semibold text-white hover:bg-red-500"
-                >
-                  <Square className="h-2.5 w-2.5 fill-current" />
-                  <span>Stop Live</span>
-                </button>
-              ) : (
-                media.pptMode === 'live' && (
+              {media.type === 'ppt' && (
+                <>
                   <button
-                    onClick={() => onStartLivePpt(media.id)}
-                    className="flex items-center gap-1 rounded bg-amber-600 px-2 py-1 text-[11px] font-semibold text-white hover:bg-amber-500"
+                    onClick={() => {
+                      updateMediaItem(media.id, { pptMode: 'slides' });
+                      if (isLiveTarget) {
+                        refreshActiveProgramLayer();
+                        onSyncOutput();
+                      }
+                    }}
+                    className={`rounded border px-2 py-1 text-[11px] font-semibold transition ${
+                      media.pptMode !== 'live'
+                        ? 'border-emerald-500/60 bg-emerald-500/20 text-emerald-200'
+                        : 'border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-zinc-200'
+                    }`}
                   >
-                    <Play className="h-2.5 w-2.5 fill-current" />
-                    <span>Launch Live</span>
+                    Exported Slides
                   </button>
-                )
+
+                  <button
+                    onClick={() => {
+                      updateMediaItem(media.id, { pptMode: 'live' });
+                      if (!isThisDeckLiveAnimated) {
+                        onStartLivePpt(media.id);
+                      } else if (isLiveTarget) {
+                        refreshActiveProgramLayer();
+                        onSyncOutput();
+                      }
+                    }}
+                    className={`flex items-center gap-1 rounded border px-2 py-1 text-[11px] font-semibold transition ${
+                      media.pptMode === 'live'
+                        ? 'border-amber-500/60 bg-amber-500/20 text-amber-200'
+                        : 'border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-zinc-200'
+                    }`}
+                    title="Run real PowerPoint animations, Morph transitions & embedded slide videos"
+                  >
+                    <Sparkles className="h-3 w-3" />
+                    <span>Live Animated</span>
+                  </button>
+
+                  {isThisDeckLiveAnimated ? (
+                    <button
+                      onClick={onStopLivePpt}
+                      className="flex items-center gap-1 rounded bg-red-600/80 px-2 py-1 text-[11px] font-semibold text-white hover:bg-red-500"
+                    >
+                      <Square className="h-2.5 w-2.5 fill-current" />
+                      <span>Stop Live</span>
+                    </button>
+                  ) : (
+                    media.pptMode === 'live' && (
+                      <button
+                        onClick={() => onStartLivePpt(media.id)}
+                        className="flex items-center gap-1 rounded bg-amber-600 px-2 py-1 text-[11px] font-semibold text-white hover:bg-amber-500"
+                      >
+                        <Play className="h-2.5 w-2.5 fill-current" />
+                        <span>Launch Live</span>
+                      </button>
+                    )
+                  )}
+
+                  <button
+                    onClick={() => onReExportPpt(media.id)}
+                    disabled={media.exportStatus === 'exporting'}
+                    className="rounded border border-zinc-800 bg-zinc-900 p-1 text-zinc-400 hover:text-white disabled:opacity-40"
+                    title="Re-export slides via PowerPoint"
+                  >
+                    <RefreshCw className={`h-3.5 w-3.5 ${media.exportStatus === 'exporting' ? 'animate-spin' : ''}`} />
+                  </button>
+                </>
               )}
 
-              <button
-                onClick={() => onReExportPpt(media.id)}
-                disabled={media.exportStatus === 'exporting'}
-                className="rounded border border-zinc-800 bg-zinc-900 p-1 text-zinc-400 hover:text-white disabled:opacity-40"
-                title="Re-export slides via PowerPoint (use if you edited the .pptx file)"
-              >
-                <RefreshCw className={`h-3.5 w-3.5 ${media.exportStatus === 'exporting' ? 'animate-spin' : ''}`} />
-              </button>
+              {media.type === 'pdf' && (
+                <>
+                  <span className="flex items-center gap-1.5 rounded border border-rose-500/40 bg-rose-500/15 px-2 py-1 text-[11px] font-semibold text-rose-200">
+                    <FileText className="h-3.5 w-3.5" />
+                    <span>Canva / PDF Deck</span>
+                  </span>
+                  <button
+                    onClick={() => onReRenderPdf(media.id)}
+                    disabled={media.exportStatus === 'exporting'}
+                    className="rounded border border-zinc-800 bg-zinc-900 p-1 text-zinc-400 hover:text-white disabled:opacity-40"
+                    title="Re-render PDF pages"
+                  >
+                    <RefreshCw className={`h-3.5 w-3.5 ${media.exportStatus === 'exporting' ? 'animate-spin' : ''}`} />
+                  </button>
+                </>
+              )}
+
+              {media.type === 'slideshow' && (
+                <>
+                  <span className="flex items-center gap-1.5 rounded border border-violet-500/40 bg-violet-500/15 px-2 py-1 text-[11px] font-semibold text-violet-200">
+                    <Images className="h-3.5 w-3.5" />
+                    <span>Image Slideshow</span>
+                  </span>
+                  <button
+                    onClick={() => onAddSlideshowImages(media.id)}
+                    className="flex items-center gap-1 rounded border border-zinc-700 bg-zinc-800 px-2 py-1 text-[11px] font-semibold text-zinc-200 hover:bg-zinc-700"
+                  >
+                    <Plus className="h-3 w-3" />
+                    <span>Add Images</span>
+                  </button>
+                </>
+              )}
             </div>
 
             {/* Big Slide Step Controls */}
             <div className="flex items-center gap-1.5">
               <button
-                onClick={() => onSlideStep(-1, inspectorTarget)}
+                onClick={() => onSlideStep(-1, deckTarget)}
                 className="flex items-center gap-1 rounded bg-zinc-800 px-3 py-1.5 text-xs font-bold text-white hover:bg-zinc-700 active:scale-95"
               >
                 <ChevronLeft className="h-4 w-4" />
-                <span>{media.pptMode === 'live' ? 'PREV STEP' : 'PREV'}</span>
+                <span>{media.type === 'ppt' && media.pptMode === 'live' ? 'PREV STEP' : 'PREV'}</span>
               </button>
               <span className="min-w-16 text-center font-mono text-xs font-bold text-zinc-200">
                 {activeSlideIndex} / {media.slideCount || media.slides?.length || 0}
               </span>
               <button
-                onClick={() => onSlideStep(1, inspectorTarget)}
+                onClick={() => onSlideStep(1, deckTarget)}
                 className={`flex items-center gap-1 rounded px-3 py-1.5 text-xs font-bold text-white active:scale-95 ${
                   isLiveTarget ? 'bg-red-600 hover:bg-red-500' : 'bg-emerald-600 hover:bg-emerald-500'
                 }`}
               >
-                <span>{media.pptMode === 'live' ? 'NEXT STEP' : 'NEXT'}</span>
+                <span>{media.type === 'ppt' && media.pptMode === 'live' ? 'NEXT STEP' : 'NEXT'}</span>
                 <ChevronRight className="h-4 w-4" />
               </button>
             </div>
           </div>
 
           {/* Live Mode Status Notice */}
-          {media.pptMode === 'live' && (
+          {media.type === 'ppt' && media.pptMode === 'live' && (
             <div className="flex items-center justify-between border-b border-amber-500/20 bg-amber-950/30 px-3 py-1.5 text-[11px] text-amber-200">
               <span>
                 {isThisDeckLiveAnimated
@@ -221,14 +326,19 @@ export const ActiveDeckInspector: React.FC<ActiveDeckInspectorProps> = ({
             </div>
           )}
 
-          {/* Slide Thumbnail Grid */}
+          {/* Slide / Page Thumbnail Grid */}
           <div className="flex-1 overflow-y-auto p-3">
             {media.exportStatus === 'exporting' && (
               <div className="flex h-full flex-col items-center justify-center gap-2 text-zinc-300">
-                <Presentation className="h-8 w-8 text-amber-400 animate-pulse" />
+                {media.type === 'pdf' ? (
+                  <FileText className="h-8 w-8 text-rose-400 animate-pulse" />
+                ) : (
+                  <Presentation className="h-8 w-8 text-amber-400 animate-pulse" />
+                )}
                 <div className="text-xs font-semibold">
-                  Rendering slides with Microsoft PowerPoint ({media.exportProgress?.current ?? 0}/
-                  {media.exportProgress?.total ?? '?'})...
+                  {media.type === 'pdf'
+                    ? `Rendering PDF pages (${media.exportProgress?.current ?? 0}/${media.exportProgress?.total ?? '?'})...`
+                    : `Rendering slides with Microsoft PowerPoint (${media.exportProgress?.current ?? 0}/${media.exportProgress?.total ?? '?'})...`}
                 </div>
                 <div className="h-2 w-56 overflow-hidden rounded-full bg-zinc-800">
                   <div
@@ -248,20 +358,22 @@ export const ActiveDeckInspector: React.FC<ActiveDeckInspectorProps> = ({
             {media.exportStatus === 'error' && (
               <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-red-500/40 bg-red-950/30 p-4 text-center">
                 <AlertTriangle className="h-6 w-6 text-red-400" />
-                <div className="text-xs font-semibold text-red-200">PowerPoint Export Failed</div>
+                <div className="text-xs font-semibold text-red-200">
+                  {media.type === 'pdf' ? 'PDF Render Failed' : 'PowerPoint Export Failed'}
+                </div>
                 <div className="text-[11px] text-red-300/90 max-w-md">{media.exportError}</div>
                 <button
-                  onClick={() => onReExportPpt(media.id)}
+                  onClick={() => (media.type === 'pdf' ? onReRenderPdf(media.id) : onReExportPpt(media.id))}
                   className="mt-1 rounded bg-red-600 px-3 py-1 text-xs font-semibold text-white hover:bg-red-500"
                 >
-                  Retry Export
+                  Retry
                 </button>
               </div>
             )}
 
             {media.slides && media.slides.length > 0 && (
               <div className="grid grid-cols-3 xl:grid-cols-4 gap-2.5">
-                {media.slides.map((slide) => {
+                {media.slides.map((slide, idx) => {
                   const isActive = slide.index === activeSlideIndex;
                   const borderClass = isActive
                     ? isLiveTarget
@@ -270,10 +382,10 @@ export const ActiveDeckInspector: React.FC<ActiveDeckInspectorProps> = ({
                     : 'border-zinc-800 hover:border-zinc-600';
 
                   return (
-                    <button
-                      key={slide.index}
-                      onClick={() => onSlideGoto(slide.index, inspectorTarget)}
-                      className={`group flex flex-col overflow-hidden rounded-md border bg-zinc-950 text-left transition ${borderClass}`}
+                    <div
+                      key={`${slide.index}-${slide.imagePath}`}
+                      onClick={() => onSlideGoto(slide.index, deckTarget)}
+                      className={`group relative flex flex-col overflow-hidden rounded-md border bg-zinc-950 text-left transition cursor-pointer ${borderClass}`}
                     >
                       <div className="relative aspect-video w-full bg-black overflow-hidden">
                         <img
@@ -294,22 +406,105 @@ export const ActiveDeckInspector: React.FC<ActiveDeckInspectorProps> = ({
                         >
                           {slide.index}
                         </span>
+
+                        {media.type === 'slideshow' && (
+                          <div
+                            className="absolute right-1 top-1 flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            {idx > 0 && (
+                              <button
+                                onClick={() => reorderSlideshowSlide(media.id, idx, idx - 1)}
+                                className="rounded bg-black/80 p-0.5 text-zinc-200 hover:bg-zinc-700"
+                                title="Move Earlier"
+                              >
+                                <ChevronLeft className="h-3 w-3" />
+                              </button>
+                            )}
+                            {idx < (media.slides?.length ?? 0) - 1 && (
+                              <button
+                                onClick={() => reorderSlideshowSlide(media.id, idx, idx + 1)}
+                                className="rounded bg-black/80 p-0.5 text-zinc-200 hover:bg-zinc-700"
+                                title="Move Later"
+                              >
+                                <ChevronRight className="h-3 w-3" />
+                              </button>
+                            )}
+                            <button
+                              onClick={() => removeSlideshowSlide(media.id, slide.index)}
+                              className="rounded bg-black/80 p-0.5 text-zinc-300 hover:bg-red-600 hover:text-white"
+                              title="Remove Image"
+                            >
+                              <Trash2 className="h-3 w-3" />
+                            </button>
+                          </div>
+                        )}
                       </div>
                       <div className="truncate px-1.5 py-1 text-[10px] text-zinc-400 group-hover:text-zinc-200">
                         {slide.title || `Slide ${slide.index}`}
                       </div>
-                    </button>
+                    </div>
                   );
                 })}
               </div>
             )}
           </div>
 
-          {/* Speaker Notes Footer */}
           {activeSlideObj?.notes && (
             <div className="max-h-20 shrink-0 overflow-y-auto border-t border-zinc-800 bg-zinc-950 px-3 py-2 text-[11px] text-zinc-300">
               <span className="mr-1.5 font-bold text-amber-400 uppercase">Notes:</span>
               {activeSlideObj.notes}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* SINGLE STILL IMAGE INSPECTOR */}
+      {media?.type === 'image' && (
+        <div className="flex flex-1 flex-col gap-3 overflow-y-auto p-4">
+          <div className="flex items-center gap-3 rounded-lg border border-zinc-800 bg-zinc-950 p-3">
+            <ImageIcon className="h-8 w-8 shrink-0 text-violet-400" />
+            <div className="min-w-0 flex-1">
+              <div className="truncate text-sm font-bold text-white">{cue?.label ?? media.name}</div>
+              <div className="truncate text-[11px] text-zinc-500">{media.filePath}</div>
+            </div>
+          </div>
+
+          <div className="relative aspect-video max-h-52 w-full overflow-hidden rounded-lg border border-zinc-800 bg-black">
+            <img
+              src={buildMediaUrl(media.filePath)}
+              alt={media.name}
+              className="h-full w-full object-contain"
+            />
+          </div>
+
+          {cue && (
+            <div className="rounded-lg border border-zinc-800 bg-zinc-950/70 p-3">
+              <div className="mb-2 text-[11px] font-bold tracking-wider text-zinc-400 uppercase">
+                Image Scaling Override
+              </div>
+              <div className="grid grid-cols-4 gap-1.5">
+                {(
+                  [
+                    { label: 'Default', value: undefined },
+                    { label: 'Fit', value: 'contain' },
+                    { label: 'Fill', value: 'cover' },
+                    { label: 'Stretch', value: 'stretch' },
+                  ] as Array<{ label: string; value: ScaleMode | undefined }>
+                ).map((opt) => (
+                  <button
+                    key={opt.label}
+                    onClick={() => updateCueAndMaybeSync({ scaleMode: opt.value })}
+                    className={`rounded border px-2 py-1.5 text-xs font-medium transition ${
+                      cue.scaleMode === opt.value
+                        ? 'border-emerald-500 bg-emerald-500/20 text-emerald-200'
+                        : 'border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-zinc-200'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
             </div>
           )}
         </div>
@@ -345,7 +540,6 @@ export const ActiveDeckInspector: React.FC<ActiveDeckInspectorProps> = ({
 
           {cue ? (
             <div className="grid grid-cols-2 gap-3">
-              {/* Scaling Override */}
               <div className="rounded-lg border border-zinc-800 bg-zinc-950/70 p-3">
                 <div className="mb-2 text-[11px] font-bold tracking-wider text-zinc-400 uppercase">
                   Cue Scaling Override
@@ -374,7 +568,6 @@ export const ActiveDeckInspector: React.FC<ActiveDeckInspectorProps> = ({
                 </div>
               </div>
 
-              {/* Playback Behavior */}
               <div className="rounded-lg border border-zinc-800 bg-zinc-950/70 p-3 space-y-2.5">
                 <div className="text-[11px] font-bold tracking-wider text-zinc-400 uppercase">
                   Playback Behavior
@@ -424,7 +617,6 @@ export const ActiveDeckInspector: React.FC<ActiveDeckInspectorProps> = ({
                 </div>
               </div>
 
-              {/* Cue Volume Trim */}
               <div className="col-span-2 rounded-lg border border-zinc-800 bg-zinc-950/70 p-3">
                 <div className="mb-1.5 flex items-center justify-between text-xs">
                   <span className="font-semibold text-zinc-300">Cue Volume Trim</span>
