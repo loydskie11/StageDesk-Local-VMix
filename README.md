@@ -27,3 +27,11 @@ npm run build
 npm run start
 ```
 Or double-click `launch-stagedesk.bat`. See [USER_MANUAL.md](./USER_MANUAL.md) for the full operator guide.
+
+## Building Shareable Windows Executables (No Node.js Needed for Recipients)
+```bash
+npm run dist:portable   # Builds release/StageDesk-Portable-1.0.0.exe (zero-install)
+npm run dist:installer  # Builds release/StageDesk-Setup-1.0.0.exe (Windows Setup Wizard)
+npm run dist:win        # Builds both
+```
+Upload either `.exe` from `release/` to **GitHub Releases**, **Google Drive**, or copy to a **USB flash drive** to share with other operators.

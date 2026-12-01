@@ -11,7 +11,62 @@
     "dev": "npm run build:electron && concurrently -k -n VITE,APP \"vite\" \"wait-on http://localhost:5173 && cross-env VITE_DEV_SERVER_URL=http://localhost:5173 electron .\"",
     "start": "electron .",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.electron.json --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "dist:portable": "npm run build && electron-builder --win portable",
+    "dist:installer": "npm run build && electron-builder --win nsis",
+    "dist:win": "npm run build && electron-builder --win"
+  },
+  "build": {
+    "appId": "com.stagedesk.localvmix",
+    "productName": "StageDesk",
+    "electronDist": "node_modules/electron/dist",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "dist-electron/**/*",
+      "!dist-electron/scripts/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "electron/scripts",
+        "to": "scripts"
+      },
+      {
+        "from": "USER_MANUAL.md",
+        "to": "USER_MANUAL.md"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "signAndEditExecutable": false
+    },
+    "portable": {
+      "artifactName": "StageDesk-Portable-${version}.exe"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "StageDesk",
+      "artifactName": "StageDesk-Setup-${version}.exe"
+    }
   },
   "dependencies": {
     "lucide-react": "^0.511.0",
@@ -29,6 +84,7 @@
     "concurrently": "^9.1.2",
     "cross-env": "^7.0.3",
     "electron": "^36.4.0",
+    "electron-builder": "^26.18.0",
     "esbuild": "^0.25.5",
     "tailwindcss": "^4.1.8",
     "typescript": "^5.8.3",

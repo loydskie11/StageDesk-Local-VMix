@@ -26,6 +26,9 @@ export class PowerPointService {
   private statusListeners = new Set<(status: LivePptStatus) => void>();
 
   private getScriptsDir(): string {
+    if (app.isPackaged) {
+      return join(process.resourcesPath, 'scripts');
+    }
     return join(__dirname, 'scripts');
   }
 
