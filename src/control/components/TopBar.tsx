@@ -67,11 +67,15 @@ export const TopBar: React.FC<TopBarProps> = ({
     <header className="flex h-13 shrink-0 items-center justify-between gap-3 border-b border-zinc-800 bg-zinc-900/95 px-3">
       {/* Brand + Show File Controls */}
       <div className="flex items-center gap-2.5">
-        <div className="flex items-center gap-2 rounded-lg bg-zinc-950 px-2.5 py-1.5 border border-zinc-800">
-          <MonitorPlay className="h-4 w-4 text-emerald-400" />
-          <span className="text-sm font-bold tracking-tight text-white">StageDesk</span>
-          <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-300">
-            LED
+        <div className="flex items-center gap-2 rounded-lg bg-[#011136] px-2.5 py-1 border border-cyan-500/30 shadow-sm">
+          <img
+            src="./logo-mark.png"
+            alt="StageDesk"
+            draggable={false}
+            className="h-6 w-6 rounded-sm object-cover select-none"
+          />
+          <span className="text-sm font-extrabold tracking-tight text-white">
+            Stage<span className="text-cyan-400">Desk</span>
           </span>
         </div>
 

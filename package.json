@@ -19,6 +19,7 @@
   "build": {
     "appId": "com.stagedesk.localvmix",
     "productName": "StageDesk",
+    "compression": "normal",
     "electronDist": "node_modules/electron/dist",
     "directories": {
       "output": "release"
@@ -35,11 +36,16 @@
         "to": "scripts"
       },
       {
+        "from": "build/icon.png",
+        "to": "icon.png"
+      },
+      {
         "from": "USER_MANUAL.md",
         "to": "USER_MANUAL.md"
       }
     ],
     "win": {
+      "icon": "build/icon.ico",
       "target": [
         {
           "target": "portable",
@@ -54,7 +60,7 @@
           ]
         }
       ],
-      "signAndEditExecutable": false
+      "signExecutable": false
     },
     "portable": {
       "artifactName": "StageDesk-Portable-${version}.exe"

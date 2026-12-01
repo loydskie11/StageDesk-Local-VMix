@@ -1,4 +1,5 @@
-import { BrowserWindow, screen, type Display } from 'electron';
+import { app, BrowserWindow, screen, type Display } from 'electron';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import type { DisplayInfo } from '../../src/shared/types';
 
@@ -60,6 +61,10 @@ export class DisplayManager {
 
     const isWindowed = options.windowed;
 
+    const iconCandidate = app.isPackaged
+      ? join(process.resourcesPath, 'icon.png')
+      : join(__dirname, '../build/icon.png');
+
     const win = new BrowserWindow({
       x: isWindowed ? primary.bounds.x + 80 : targetDisplay.bounds.x,
       y: isWindowed ? primary.bounds.y + 80 : targetDisplay.bounds.y,
@@ -67,6 +72,7 @@ export class DisplayManager {
       height: isWindowed ? 540 : targetDisplay.bounds.height,
       frame: isWindowed,
       title: 'StageDesk — Program Output (Test Window)',
+      icon: existsSync(iconCandidate) ? iconCandidate : undefined,
       resizable: isWindowed,
       movable: isWindowed,
       skipTaskbar: !isWindowed,

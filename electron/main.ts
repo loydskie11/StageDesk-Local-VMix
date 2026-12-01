@@ -130,6 +130,13 @@ function registerMediaProtocol(): void {
   });
 }
 
+function getAppIconPath(): string | undefined {
+  const candidate = app.isPackaged
+    ? join(process.resourcesPath, 'icon.png')
+    : join(__dirname, '../build/icon.png');
+  return existsSync(candidate) ? candidate : undefined;
+}
+
 async function createControlWindow(): Promise<void> {
   controlWindow = new BrowserWindow({
     width: 1440,
@@ -137,6 +144,7 @@ async function createControlWindow(): Promise<void> {
     minWidth: 1120,
     minHeight: 720,
     title: 'StageDesk — LED Wall AVP & PPT Switcher',
+    icon: getAppIconPath(),
     backgroundColor: '#09090b',
     autoHideMenuBar: true,
     webPreferences: {

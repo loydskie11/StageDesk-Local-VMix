@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="./logo.png" alt="StageDesk Logo" width="460" />
+</p>
+
 # StageDesk — Local Unified AVP & PowerPoint LED Wall Switcher
 
 A free, 100% local Windows desktop switcher (Electron + React + TypeScript) designed for school events, auditoriums, and LED wall / TV operators. Switch seamlessly between **AVP videos**, **Microsoft PowerPoint presentations**, **Canva PDFs**, **Image Slideshows**, **Overlays**, and **Background Music** from a single Operator Control Desk without ever Alt-Tabbing away from Display 2.
