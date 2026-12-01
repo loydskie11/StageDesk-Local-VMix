@@ -59,6 +59,7 @@ Your **laptop screen** is the control desk, and your **external HDMI TV / LED wa
 3. When it's time for the **PowerPoint**, just press **`Space`** (`FADE`) or **`Enter`** (`CUT`) — zero Alt-Tabbing!
 4. While the PPT is live on Program:
    - Press **`→`** / **`←`** (or click **NEXT / PREV**, or click any slide thumbnail in the center **Deck Control** panel) to flip slides live.
+   - Want a 4:3 PPT to fill or stretch cleanly on your 16:9 LED wall? Click **`Auto | Fit | Fill | Stretch`** right in the **Deck Control** toolbar — it updates **live immediately** for just that presentation without affecting your other cues!
    - If you switch away from a PPT to play an AVP and switch back to the PPT later, **StageDesk remembers the exact slide you left off on!**
 
 ---

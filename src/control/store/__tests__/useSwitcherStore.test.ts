@@ -248,4 +248,34 @@ describe('useSwitcherStore', () => {
     expect(useSwitcherStore.getState().bgm.tracks).toHaveLength(2);
     expect(useSwitcherStore.getState().bgm.volume).toBe(0.6);
   });
+
+  it('applies per-PPT media and cue scaling overrides live with correct precedence', () => {
+    const [ppt] = useSwitcherStore.getState().addMediaFiles(['C:\\Slides\\Legacy4x3.pptx']);
+    useSwitcherStore.getState().updateMediaItem(ppt.id, {
+      exportStatus: 'ready',
+      slideCount: 1,
+      slides: [{ index: 1, imagePath: 'C:\\cache\\s1.png', title: 'Slide 1', notes: '' }],
+      scaleMode: 'cover',
+    });
+
+    // Loaded from Media Bin directly -> uses media.scaleMode ('cover')
+    useSwitcherStore.getState().loadPreviewFromMedia(ppt.id);
+    const snap1 = useSwitcherStore.getState().take('cut');
+    const active1 = snap1.activeLayer === 'A' ? snap1.layerA : snap1.layerB;
+    expect(active1.scaleMode).toBe('cover');
+
+    // Switching live to 'stretch' updates Program layer immediately
+    useSwitcherStore.getState().updateMediaItem(ppt.id, { scaleMode: 'stretch' });
+    const snap2 = useSwitcherStore.getState().refreshActiveProgramLayer();
+    const active2 = snap2.activeLayer === 'A' ? snap2.layerA : snap2.layerB;
+    expect(active2.scaleMode).toBe('stretch');
+
+    // Cue override takes precedence over media default
+    const cue = useSwitcherStore.getState().addCueFromMedia(ppt.id)!;
+    useSwitcherStore.getState().updateCue(cue.id, { scaleMode: 'contain' });
+    useSwitcherStore.getState().loadPreviewFromCue(cue.id);
+    const snap3 = useSwitcherStore.getState().take('cut');
+    const active3 = snap3.activeLayer === 'A' ? snap3.layerA : snap3.layerB;
+    expect(active3.scaleMode).toBe('contain');
+  });
 });

@@ -20,6 +20,7 @@ export interface MediaItem {
   type: MediaType;
   addedAt: number;
   missing?: boolean;
+  scaleMode?: ScaleMode;
 
   // Video (AVP) metadata
   duration?: number; // seconds

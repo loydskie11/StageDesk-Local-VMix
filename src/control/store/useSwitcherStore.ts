@@ -92,7 +92,7 @@ export function buildLayerContent(params: {
   livePpt: LivePptStatus;
 }): LayerContent {
   const { media, cue, slideIndex, outputConfig, autoPlayOnTake, livePpt } = params;
-  const scaleMode = cue?.scaleMode ?? outputConfig.scaleMode;
+  const scaleMode = cue?.scaleMode ?? media?.scaleMode ?? outputConfig.scaleMode;
 
   if (!media) {
     return { kind: 'black', scaleMode };
@@ -448,8 +448,9 @@ export const useSwitcherStore = create<SwitcherState>((set, get) => ({
       const nextConfig = { ...state.outputConfig, ...partial };
       const activeKey = state.program.activeLayer === 'A' ? 'layerA' : 'layerB';
       const activeCue = state.rundown.find((c) => c.id === state.program.cueId);
+      const activeMedia = state.mediaBin.find((m) => m.id === state.program.mediaId);
       const nextActiveLayer =
-        partial.scaleMode && !activeCue?.scaleMode
+        partial.scaleMode && !activeCue?.scaleMode && !activeMedia?.scaleMode
           ? { ...state.program[activeKey], scaleMode: partial.scaleMode }
           : state.program[activeKey];
       return {

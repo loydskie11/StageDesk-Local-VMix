@@ -97,6 +97,19 @@ export const ActiveDeckInspector: React.FC<ActiveDeckInspectorProps> = ({
     }
   };
 
+  const currentScaleOverride: ScaleMode | undefined = cue ? cue.scaleMode : media?.scaleMode;
+  const setDeckScaleMode = (mode: ScaleMode | undefined) => {
+    if (cue) {
+      updateCue(cue.id, { scaleMode: mode });
+    } else if (media) {
+      updateMediaItem(media.id, { scaleMode: mode });
+    }
+    if (isLiveTarget) {
+      refreshActiveProgramLayer();
+      onSyncOutput();
+    }
+  };
+
   return (
     <div className="flex h-full flex-col overflow-hidden rounded-lg border border-zinc-800 bg-zinc-900/80">
       {/* Header with 4 Broadcast Tabs */}
@@ -291,27 +304,55 @@ export const ActiveDeckInspector: React.FC<ActiveDeckInspectorProps> = ({
               )}
             </div>
 
-            {/* Big Slide Step Controls */}
-            <div className="flex items-center gap-1.5">
-              <button
-                onClick={() => onSlideStep(-1, deckTarget)}
-                className="flex items-center gap-1 rounded bg-zinc-800 px-3 py-1.5 text-xs font-bold text-white hover:bg-zinc-700 active:scale-95"
+            {/* Right: Per-Deck Scaling Pills + Slide Step Controls */}
+            <div className="flex flex-wrap items-center gap-2">
+              <div
+                className="flex items-center gap-0.5 rounded border border-zinc-800 bg-zinc-900 p-0.5 text-[10px]"
+                title="Change display fit for this presentation only (updates live)"
               >
-                <ChevronLeft className="h-4 w-4" />
-                <span>{media.type === 'ppt' && media.pptMode === 'live' ? 'PREV STEP' : 'PREV'}</span>
-              </button>
-              <span className="min-w-16 text-center font-mono text-xs font-bold text-zinc-200">
-                {activeSlideIndex} / {media.slideCount || media.slides?.length || 0}
-              </span>
-              <button
-                onClick={() => onSlideStep(1, deckTarget)}
-                className={`flex items-center gap-1 rounded px-3 py-1.5 text-xs font-bold text-white active:scale-95 ${
-                  isLiveTarget ? 'bg-red-600 hover:bg-red-500' : 'bg-emerald-600 hover:bg-emerald-500'
-                }`}
-              >
-                <span>{media.type === 'ppt' && media.pptMode === 'live' ? 'NEXT STEP' : 'NEXT'}</span>
-                <ChevronRight className="h-4 w-4" />
-              </button>
+                {(
+                  [
+                    { label: 'Auto', value: undefined },
+                    { label: 'Fit', value: 'contain' },
+                    { label: 'Fill', value: 'cover' },
+                    { label: 'Stretch', value: 'stretch' },
+                  ] as Array<{ label: string; value: ScaleMode | undefined }>
+                ).map((opt) => (
+                  <button
+                    key={opt.label}
+                    onClick={() => setDeckScaleMode(opt.value)}
+                    className={`rounded px-1.5 py-0.5 font-semibold transition ${
+                      currentScaleOverride === opt.value
+                        ? 'bg-emerald-600 text-white'
+                        : 'text-zinc-400 hover:text-zinc-200'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <button
+                  onClick={() => onSlideStep(-1, deckTarget)}
+                  className="flex items-center gap-1 rounded bg-zinc-800 px-3 py-1.5 text-xs font-bold text-white hover:bg-zinc-700 active:scale-95"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                  <span>{media.type === 'ppt' && media.pptMode === 'live' ? 'PREV STEP' : 'PREV'}</span>
+                </button>
+                <span className="min-w-16 text-center font-mono text-xs font-bold text-zinc-200">
+                  {activeSlideIndex} / {media.slideCount || media.slides?.length || 0}
+                </span>
+                <button
+                  onClick={() => onSlideStep(1, deckTarget)}
+                  className={`flex items-center gap-1 rounded px-3 py-1.5 text-xs font-bold text-white active:scale-95 ${
+                    isLiveTarget ? 'bg-red-600 hover:bg-red-500' : 'bg-emerald-600 hover:bg-emerald-500'
+                  }`}
+                >
+                  <span>{media.type === 'ppt' && media.pptMode === 'live' ? 'NEXT STEP' : 'NEXT'}</span>
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              </div>
             </div>
           </div>
 
@@ -478,35 +519,33 @@ export const ActiveDeckInspector: React.FC<ActiveDeckInspectorProps> = ({
             />
           </div>
 
-          {cue && (
-            <div className="rounded-lg border border-zinc-800 bg-zinc-950/70 p-3">
-              <div className="mb-2 text-[11px] font-bold tracking-wider text-zinc-400 uppercase">
-                Image Scaling Override
-              </div>
-              <div className="grid grid-cols-4 gap-1.5">
-                {(
-                  [
-                    { label: 'Default', value: undefined },
-                    { label: 'Fit', value: 'contain' },
-                    { label: 'Fill', value: 'cover' },
-                    { label: 'Stretch', value: 'stretch' },
-                  ] as Array<{ label: string; value: ScaleMode | undefined }>
-                ).map((opt) => (
-                  <button
-                    key={opt.label}
-                    onClick={() => updateCueAndMaybeSync({ scaleMode: opt.value })}
-                    className={`rounded border px-2 py-1.5 text-xs font-medium transition ${
-                      cue.scaleMode === opt.value
-                        ? 'border-emerald-500 bg-emerald-500/20 text-emerald-200'
-                        : 'border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-zinc-200'
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
+          <div className="rounded-lg border border-zinc-800 bg-zinc-950/70 p-3">
+            <div className="mb-2 text-[11px] font-bold tracking-wider text-zinc-400 uppercase">
+              Image Display Fit
             </div>
-          )}
+            <div className="grid grid-cols-4 gap-1.5">
+              {(
+                [
+                  { label: 'Auto (Global)', value: undefined },
+                  { label: 'Fit', value: 'contain' },
+                  { label: 'Fill', value: 'cover' },
+                  { label: 'Stretch', value: 'stretch' },
+                ] as Array<{ label: string; value: ScaleMode | undefined }>
+              ).map((opt) => (
+                <button
+                  key={opt.label}
+                  onClick={() => setDeckScaleMode(opt.value)}
+                  className={`rounded border px-2 py-1.5 text-xs font-medium transition ${
+                    currentScaleOverride === opt.value
+                      ? 'border-emerald-500 bg-emerald-500/20 text-emerald-200'
+                      : 'border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-zinc-200'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
       )}
 
@@ -634,9 +673,39 @@ export const ActiveDeckInspector: React.FC<ActiveDeckInspectorProps> = ({
               </div>
             </div>
           ) : (
-            <div className="rounded-lg border border-zinc-800 bg-zinc-950/60 p-3 text-xs text-zinc-400">
-              This AVP was loaded directly from the Media Bin. Add it to the <strong className="text-zinc-200">Event Rundown</strong>{' '}
-              to configure per-cue Looping, End Actions, Scaling overrides, and Volume trim.
+            <div className="space-y-3">
+              <div className="rounded-lg border border-zinc-800 bg-zinc-950/70 p-3">
+                <div className="mb-2 text-[11px] font-bold tracking-wider text-zinc-400 uppercase">
+                  AVP Display Fit
+                </div>
+                <div className="grid grid-cols-4 gap-1.5">
+                  {(
+                    [
+                      { label: 'Auto (Global)', value: undefined },
+                      { label: 'Fit', value: 'contain' },
+                      { label: 'Fill', value: 'cover' },
+                      { label: 'Stretch', value: 'stretch' },
+                    ] as Array<{ label: string; value: ScaleMode | undefined }>
+                  ).map((opt) => (
+                    <button
+                      key={opt.label}
+                      onClick={() => setDeckScaleMode(opt.value)}
+                      className={`rounded border px-2 py-1.5 text-xs font-medium transition ${
+                        currentScaleOverride === opt.value
+                          ? 'border-emerald-500 bg-emerald-500/20 text-emerald-200'
+                          : 'border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-zinc-200'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="rounded-lg border border-zinc-800 bg-zinc-950/60 p-3 text-xs text-zinc-400">
+                Add this AVP to the <strong className="text-zinc-200">Event Rundown</strong> to configure per-cue
+                Looping, End Actions, and Volume trim.
+              </div>
             </div>
           )}
         </div>

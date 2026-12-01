@@ -125,7 +125,7 @@ export const MonitorDeck: React.FC<MonitorDeckProps> = ({
 
   const previewMedia = mediaBin.find((m) => m.id === preview.mediaId);
   const previewCue = rundown.find((c) => c.id === preview.cueId);
-  const previewScale: ScaleMode = previewCue?.scaleMode ?? outputConfig.scaleMode;
+  const previewScale: ScaleMode = previewCue?.scaleMode ?? previewMedia?.scaleMode ?? outputConfig.scaleMode;
 
   const activeLayerContent: LayerContent = program.activeLayer === 'A' ? program.layerA : program.layerB;
   const programMedia = mediaBin.find((m) => m.id === program.mediaId);
