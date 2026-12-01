@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   FastForward,
   FileText,
@@ -122,6 +122,11 @@ export const MonitorDeck: React.FC<MonitorDeckProps> = ({
   const toggleLowerThird = useSwitcherStore((s) => s.toggleLowerThird);
 
   const programMirrorVideoRef = useRef<HTMLVideoElement | null>(null);
+  const previewVideoRef = useRef<HTMLVideoElement | null>(null);
+  const [previewPlaying, setPreviewPlaying] = useState(false);
+  const [previewTime, setPreviewTime] = useState(0);
+  const [previewDuration, setPreviewDuration] = useState(0);
+  const [previewMuted, setPreviewMuted] = useState(true);
 
   const previewMedia = mediaBin.find((m) => m.id === preview.mediaId);
   const previewCue = rundown.find((c) => c.id === preview.cueId);
@@ -129,6 +134,52 @@ export const MonitorDeck: React.FC<MonitorDeckProps> = ({
 
   const activeLayerContent: LayerContent = program.activeLayer === 'A' ? program.layerA : program.layerB;
   const programMedia = mediaBin.find((m) => m.id === program.mediaId);
+
+  // Safety reset: pause & re-mute Preview AVP whenever switching preview media or taking live (CUT/FADE)
+  useEffect(() => {
+    const pv = previewVideoRef.current;
+    if (pv) {
+      pv.pause();
+      pv.muted = true;
+    }
+    setPreviewPlaying(false);
+    setPreviewMuted(true);
+    setPreviewTime(0);
+    setPreviewDuration(previewMedia?.duration ?? 0);
+  }, [previewMedia?.filePath, previewMedia?.duration, program.transitionToken]);
+
+  const togglePreviewPlay = () => {
+    const pv = previewVideoRef.current;
+    if (!pv) return;
+    if (pv.paused) {
+      void pv.play().catch(() => {});
+    } else {
+      pv.pause();
+    }
+  };
+
+  const restartPreviewVideo = () => {
+    const pv = previewVideoRef.current;
+    if (!pv) return;
+    pv.currentTime = 0;
+    setPreviewTime(0);
+    void pv.play().catch(() => {});
+  };
+
+  const seekPreviewVideo = (time: number) => {
+    const pv = previewVideoRef.current;
+    if (!pv || !Number.isFinite(time)) return;
+    pv.currentTime = Math.max(0, time);
+    setPreviewTime(pv.currentTime);
+  };
+
+  const togglePreviewMute = () => {
+    const nextMuted = !previewMuted;
+    setPreviewMuted(nextMuted);
+    if (previewVideoRef.current) {
+      previewVideoRef.current.muted = nextMuted;
+    }
+  };
 
   useEffect(() => {
     const v = programMirrorVideoRef.current;
@@ -211,15 +262,37 @@ export const MonitorDeck: React.FC<MonitorDeckProps> = ({
           )}
 
           {previewMedia?.type === 'video' && (
-            <video
-              key={previewMedia.filePath}
-              src={buildMediaUrl(previewMedia.filePath)}
-              muted
-              playsInline
-              preload="metadata"
-              className="h-full w-full"
-              style={{ objectFit: scaleModeToObjectFit(previewScale) }}
-            />
+            <>
+              <video
+                ref={previewVideoRef}
+                key={previewMedia.filePath}
+                src={buildMediaUrl(previewMedia.filePath)}
+                muted={previewMuted}
+                playsInline
+                preload="metadata"
+                onPlay={() => setPreviewPlaying(true)}
+                onPause={() => setPreviewPlaying(false)}
+                onEnded={() => setPreviewPlaying(false)}
+                onLoadedMetadata={(e) => {
+                  const d = e.currentTarget.duration;
+                  if (Number.isFinite(d)) setPreviewDuration(d);
+                }}
+                onTimeUpdate={(e) => setPreviewTime(e.currentTarget.currentTime)}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setInspectorTarget('preview');
+                  togglePreviewPlay();
+                }}
+                className="h-full w-full cursor-pointer"
+                style={{ objectFit: scaleModeToObjectFit(previewScale) }}
+                title="Click video to Play / Pause Preview"
+              />
+              {!previewMuted && (
+                <div className="pointer-events-none absolute right-2 top-2 rounded bg-amber-500/90 px-2 py-0.5 font-mono text-[10px] font-bold text-zinc-950">
+                  PREVIEW AUDIO ON
+                </div>
+              )}
+            </>
           )}
 
           {previewMedia?.type === 'image' && (
@@ -262,24 +335,80 @@ export const MonitorDeck: React.FC<MonitorDeckProps> = ({
           )}
         </div>
 
-        <div className="flex h-9 items-center justify-between border-t border-zinc-800 bg-zinc-900/90 px-3 text-[11px] text-zinc-400">
-          <span className="truncate">
-            {previewMedia
-              ? previewMedia.type === 'ppt'
-                ? previewMedia.pptMode === 'live'
-                  ? 'Mode: Live Animated PowerPoint'
-                  : 'Mode: Instant Exported Slides'
-                : previewMedia.type === 'pdf'
-                  ? 'Canva / PDF Deck'
-                  : previewMedia.type === 'slideshow'
-                    ? 'Image Slideshow'
-                    : previewMedia.type === 'image'
-                      ? 'Still Graphic / Poster'
-                      : `AVP • Scale: ${previewScale.toUpperCase()}`
-              : 'Ready to cue'}
-          </span>
-          <span className="font-mono text-zinc-500">Enter = CUT • Space = FADE</span>
-        </div>
+        {previewMedia?.type === 'video' ? (
+          <div
+            className="flex h-9 items-center gap-2 border-t border-zinc-800 bg-zinc-900/95 px-2.5"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              onClick={togglePreviewPlay}
+              className="rounded p-1 text-emerald-300 hover:bg-zinc-800"
+              title="Play / Pause Preview AVP (does not affect LED wall)"
+            >
+              {previewPlaying ? <Pause className="h-4 w-4 fill-current" /> : <Play className="h-4 w-4 fill-current" />}
+            </button>
+
+            <button
+              onClick={restartPreviewVideo}
+              className="rounded p-1 text-zinc-300 hover:bg-zinc-800"
+              title="Restart Preview from 00:00"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+            </button>
+
+            <span className="font-mono text-[11px] text-zinc-300 w-10 text-right">
+              {formatTimecode(previewTime)}
+            </span>
+
+            <input
+              type="range"
+              min={0}
+              max={Math.max(1, previewDuration || previewMedia.duration || 1)}
+              step={0.1}
+              value={Math.min(previewTime, previewDuration || previewMedia.duration || 1)}
+              onChange={(e) => seekPreviewVideo(Number(e.target.value))}
+              className="h-1.5 flex-1 accent-emerald-500"
+              title="Scrub Preview AVP"
+            />
+
+            <span className="font-mono text-[11px] text-zinc-500 w-10">
+              {formatTimecode(previewDuration || previewMedia.duration || 0)}
+            </span>
+
+            <button
+              onClick={togglePreviewMute}
+              className={`rounded p-1 border-l border-zinc-800 pl-2 ${
+                previewMuted
+                  ? 'text-zinc-400 hover:text-zinc-200'
+                  : 'text-amber-300 bg-amber-950/60'
+              }`}
+              title={
+                previewMuted
+                  ? 'Preview audio is MUTED (click to audition sound — auto-mutes on CUT/FADE)'
+                  : 'Preview audio is ON (click to mute)'
+              }
+            >
+              {previewMuted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
+            </button>
+          </div>
+        ) : (
+          <div className="flex h-9 items-center justify-between border-t border-zinc-800 bg-zinc-900/90 px-3 text-[11px] text-zinc-400">
+            <span className="truncate">
+              {previewMedia
+                ? previewMedia.type === 'ppt'
+                  ? previewMedia.pptMode === 'live'
+                    ? 'Mode: Live Animated PowerPoint'
+                    : 'Mode: Instant Exported Slides'
+                  : previewMedia.type === 'pdf'
+                    ? 'Canva / PDF Deck'
+                    : previewMedia.type === 'slideshow'
+                      ? 'Image Slideshow'
+                      : 'Still Graphic / Poster'
+                : 'Ready to cue'}
+            </span>
+            <span className="font-mono text-zinc-500">Enter = CUT • Space = FADE</span>
+          </div>
+        )}
       </div>
 
       {/* CENTER: TRANSITION & OVERLAY QUICK STRIP */}

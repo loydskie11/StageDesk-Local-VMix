@@ -24,7 +24,7 @@ Your **laptop screen** is the control desk, and your **external HDMI TV / LED wa
 | Area | What It Does |
 | --- | --- |
 | **Top Bar** | Save/Open show files, pick Audio Output (headphone jack vs. HDMI), pick Display 2, open **LED Map**, toggle **Grid**, open **Test Win**, or click **GO LIVE**. |
-| **PREVIEW (Left — Green)** | What you are preparing **next**. The audience CANNOT see this yet. |
+| **PREVIEW (Left — Green)** | What you are preparing **next**. The audience CANNOT see this yet. For AVPs, you can click Play, scrub the timeline, or audition sound privately before going live (auto-pauses & mutes on CUT/FADE). |
 | **Transition Strip (Center)** | **`CUT`** (instant switch), **`FADE`** (smooth dissolve), fade speed (`250m`–`1.5s`), and **`FTB`** (emergency Fade to Black). |
 | **PROGRAM (Right — Red)** | What is **LIVE on the LED wall right now**, with Play/Pause, Restart, Timeline scrub, Remaining Countdown timer, and Master Volume. |
 | **Event Rundown (Bottom-Left)** | Your ordered program list (e.g., `01. Prayer AVP` → `02. Opening Remarks PPT` → `03. Intermission AVP`). |
