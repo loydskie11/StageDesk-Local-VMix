@@ -11,10 +11,14 @@ A free, 100% local Windows desktop switcher (Electron + React + TypeScript) desi
 - **Dual-Mode PowerPoint Engine (Local Office COM):**
   - *Exported Slides Mode:* Silently renders crisp 1920×1080 PNG slides via local Microsoft PowerPoint with thumbnails, speaker notes, and last-slide memory.
   - *Live Animated Mode:* Runs PowerPoint in windowed capture mode behind StageDesk so click animations, Morph transitions, and embedded slide videos play seamlessly inside the switcher.
-- **Overlays & Standby Engine (Layer C):**
-  - Looping **Standby Motion Backdrop** (video or banner) with one-click `STANDBY` (`F11`) and auto-show when blank.
-  - Persistent **School / Event Logo Bug** (transparent PNG corner watermark with corner, size, and opacity controls).
-  - **Animated Lower-Third Title Cards** with saved speaker presets, accent themes, and Bar / Pill broadcast styles.
+- **Overlays & Standby Studio (Layer C):**
+  - **Multiple Custom Image Overlays** with an interactive 16:9 drag-and-position canvas (free X/Y, width %, opacity, layer order, Full Frame & corner presets — great for QR codes, sponsor banners, and decorative PNG frames).
+  - **Event Countdown Timer Overlay** (wall-clock synced across displays, Compact Corner Pill & Big Center Stage styles, `1m`–`15m` & custom `MM:SS`, live `-30s`/`+1m` nudges, amber/red alerts, `TIME'S UP!` flash).
+  - Looping **Standby Motion Backdrop** (`F11`), persistent **School / Event Logo Bug**, and **Animated Lower-Third Title Cards**.
+- **Live Browser / Google Chrome Inputs:**
+  - **Live Window Capture (`+ Chrome`):** Capture your real Google Chrome (or Edge / Zoom / Canva) window with live edge-crop sliders (1-click *"Hide Chrome Bar 11%"* hides tabs & address bars).
+  - **Built-in Web URL (`+ Web URL`):** Native `<webview>` cues with Back/Forward/Reload/Zoom + 1-click **Interactive Capture** pop-out window.
+- **Display Duplicate-Mode Helper:** Shows true physical display resolutions (`1920×1080`), quick **↻ Refresh Displays**, and detects when an external HDMI LED wall (e.g. NovaStar) is stuck in Windows Duplicate mode with a 1-click **`Extend`** button.
 - **PDF & Image Slideshows:**
   - Native offline **PDF deck rendering** (`pdfjs-dist` with local PNG caching) for Canva exports.
   - **Still Graphics / Posters** and **Multi-Image Slideshow Decks** with slide reordering and `←`/`→` navigation.

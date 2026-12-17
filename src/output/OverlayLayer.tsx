@@ -1,6 +1,6 @@
-import React from 'react';
-import type { LayerContent, LowerThirdAccent, OverlayState } from '../shared/types';
-import { buildMediaUrl, scaleModeToObjectFit } from '../shared/mapping';
+import React, { useEffect, useState } from 'react';
+import type { LayerContent, LowerThirdAccent, OverlayState, TimerOverlayConfig } from '../shared/types';
+import { buildMediaUrl, formatTimecode, scaleModeToObjectFit } from '../shared/mapping';
 
 interface OverlayLayerProps {
   overlays: OverlayState;
@@ -42,13 +42,29 @@ const ACCENT_MAP: Record<LowerThirdAccent, { bar: string; badge: string; border:
   },
 };
 
+export function computeTimerRemainingSec(timer: TimerOverlayConfig, nowMs = Date.now()): number {
+  if (timer.running && timer.targetEndTimeMs !== null) {
+    return Math.max(0, Math.ceil((timer.targetEndTimeMs - nowMs) / 1000));
+  }
+  return Math.max(0, Math.round(timer.remainingSec));
+}
+
 export const OverlayLayer: React.FC<OverlayLayerProps> = ({
   overlays,
   activeLayerKind,
   transitionDurationMs,
   compact = false,
 }) => {
-  const { standby, logo, lowerThird } = overlays;
+  const { standby, logo, lowerThird, images = [], timer } = overlays;
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  // Tick smoothly at 150ms only while the countdown timer is actively running
+  useEffect(() => {
+    if (!timer?.running) return;
+    setNowMs(Date.now());
+    const id = window.setInterval(() => setNowMs(Date.now()), 150);
+    return () => window.clearInterval(id);
+  }, [timer?.running, timer?.targetEndTimeMs]);
 
   const showStandby =
     Boolean(standby.filePath) &&
@@ -70,9 +86,34 @@ export const OverlayLayer: React.FC<OverlayLayerProps> = ({
     ...(logo.position === 'bottom-right' && { bottom: `${margin}px`, right: `${margin}px` }),
   };
 
+  // Timer visual state
+  const timerRemaining = timer ? computeTimerRemainingSec(timer, nowMs) : 0;
+  const timerIsTimeUp = Boolean(timer && timerRemaining <= 0 && timer.durationSec > 0);
+  const timerIsCritical = Boolean(timer && !timerIsTimeUp && timerRemaining <= timer.criticalSec);
+  const timerIsWarning = Boolean(
+    timer && !timerIsTimeUp && !timerIsCritical && timerRemaining <= timer.warningSec
+  );
+  const timerAccent = ACCENT_MAP[timer?.accent ?? 'emerald'];
+
+  const timerBorderColor =
+    timerIsTimeUp || timerIsCritical
+      ? 'border-red-500/80 shadow-red-500/20'
+      : timerIsWarning
+        ? 'border-amber-400/70 shadow-amber-500/15'
+        : timerAccent.border;
+
+  const timerTextColor =
+    timerIsTimeUp || timerIsCritical
+      ? 'text-red-400'
+      : timerIsWarning
+        ? 'text-amber-300'
+        : 'text-white';
+
+  const timerScale = (timer?.scale ?? 1) * (compact ? 0.36 : 1);
+
   return (
     <>
-      {/* STANDBY MOTION / BACKDROP LAYER (z-25: sits above A/B layers when active, below Logo/L3/FTB) */}
+      {/* STANDBY MOTION / BACKDROP LAYER (z-25) */}
       {standby.filePath && (
         <div
           className="pointer-events-none absolute inset-0 z-25 bg-black"
@@ -103,6 +144,29 @@ export const OverlayLayer: React.FC<OverlayLayerProps> = ({
           )}
         </div>
       )}
+
+      {/* PHASE 3: MULTIPLE FREE-POSITIONED CUSTOM IMAGE OVERLAYS (z-28) */}
+      {images.map((img) => (
+        <div
+          key={img.id}
+          className="pointer-events-none absolute z-28 select-none"
+          style={{
+            left: `${img.xPercent}%`,
+            top: `${img.yPercent}%`,
+            width: `${img.widthPercent}%`,
+            transform: 'translate(-50%, -50%)',
+            opacity: img.enabled ? img.opacity : 0,
+            transition: 'opacity 320ms ease',
+          }}
+        >
+          <img
+            src={buildMediaUrl(img.filePath)}
+            alt={img.name}
+            draggable={false}
+            className="block h-auto w-full object-contain drop-shadow-[0_6px_20px_rgba(0,0,0,0.45)]"
+          />
+        </div>
+      ))}
 
       {/* PERSISTENT SCHOOL / EVENT LOGO BUG (z-30) */}
       {logo.filePath && (
@@ -185,6 +249,64 @@ export const OverlayLayer: React.FC<OverlayLayerProps> = ({
           )
         )}
       </div>
+
+      {/* PHASE 3: EVENT COUNTDOWN TIMER OVERLAY (z-36) */}
+      {timer && (
+        <div
+          className="pointer-events-none absolute z-36 select-none"
+          style={{
+            left: `${timer.xPercent}%`,
+            top: `${timer.yPercent}%`,
+            transform: `translate(-50%, -50%) scale(${timerScale})`,
+            transformOrigin: 'center center',
+            opacity: timer.enabled ? 1 : 0,
+            transition: 'opacity 320ms ease',
+          }}
+        >
+          {timer.style === 'stage' ? (
+            <div
+              className={`flex flex-col items-center rounded-3xl border-2 ${timerBorderColor} bg-zinc-950/88 px-14 py-8 text-center backdrop-blur-md shadow-2xl ${
+                timerIsTimeUp || timerIsCritical ? 'animate-pulse' : ''
+              }`}
+            >
+              {timer.label && (
+                <div className={`mb-2 text-2xl font-extrabold tracking-[0.22em] uppercase ${timerAccent.text}`}>
+                  {timer.label}
+                </div>
+              )}
+              <div className={`font-mono text-8xl font-black tracking-wider tabular-nums ${timerTextColor}`}>
+                {timerIsTimeUp ? timer.timeUpText || "TIME'S UP!" : formatTimecode(timerRemaining)}
+              </div>
+            </div>
+          ) : (
+            <div
+              className={`flex items-center gap-4 rounded-2xl border-2 ${timerBorderColor} bg-zinc-950/90 px-6 py-3 backdrop-blur-md shadow-2xl ${
+                timerIsTimeUp || timerIsCritical ? 'animate-pulse' : ''
+              }`}
+            >
+              <span
+                className={`h-3.5 w-3.5 shrink-0 rounded-full ${
+                  timerIsTimeUp || timerIsCritical
+                    ? 'bg-red-500'
+                    : timerIsWarning
+                      ? 'bg-amber-400'
+                      : timerAccent.badge
+                }`}
+              />
+              <div className="flex flex-col">
+                {timer.label && (
+                  <span className={`text-xs font-extrabold tracking-[0.18em] uppercase ${timerAccent.text}`}>
+                    {timer.label}
+                  </span>
+                )}
+                <span className={`font-mono text-4xl font-black leading-none tracking-wider tabular-nums ${timerTextColor}`}>
+                  {timerIsTimeUp ? timer.timeUpText || "TIME'S UP!" : formatTimecode(timerRemaining)}
+                </span>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
     </>
   );
 };

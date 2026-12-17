@@ -15,10 +15,15 @@ import { RundownPanel } from './components/RundownPanel';
 import { ActiveDeckInspector } from './components/ActiveDeckInspector';
 import { MediaBinPanel } from './components/MediaBinPanel';
 import { LedMappingModal } from './components/LedMappingModal';
-import type { BgmCommand, OutputStateSnapshot } from '../shared/types';
+import { WindowPickerModal } from './components/WindowPickerModal';
+import { WebUrlModal } from './components/WebUrlModal';
+import type { BgmCommand, CapturableWindowInfo, OutputStateSnapshot, WebNavCommand } from '../shared/types';
 
 export const App: React.FC = () => {
   const [ledModalOpen, setLedModalOpen] = useState(false);
+  const [windowPickerOpen, setWindowPickerOpen] = useState(false);
+  const [switchingCaptureMediaId, setSwitchingCaptureMediaId] = useState<string | null>(null);
+  const [webUrlModalOpen, setWebUrlModalOpen] = useState(false);
 
   const toast = useSwitcherStore((s) => s.toast);
   const clearToast = useSwitcherStore((s) => s.clearToast);
@@ -32,6 +37,44 @@ export const App: React.FC = () => {
   const sendBgmCommand = useCallback((cmd: BgmCommand) => {
     window.stageDesk?.sendToOutput({ type: 'BGM_COMMAND', payload: cmd });
   }, []);
+
+  const sendWebNavCommand = useCallback((cmd: WebNavCommand) => {
+    window.stageDesk?.sendToOutput({ type: 'WEB_NAV', payload: cmd });
+  }, []);
+
+  const refreshDisplayTopology = useCallback(
+    async (announce = false) => {
+      const api = window.stageDesk;
+      if (!api) return;
+      const topology = await api.getDisplayTopology();
+      useSwitcherStore.getState().setDisplayTopology(topology);
+      if (announce) {
+        if (topology.likelyDuplicateMode) {
+          showToast(
+            '2nd HDMI display detected in Windows Duplicate mode — click "Extend" in the top bar!',
+            'warn'
+          );
+        } else {
+          showToast(
+            `Detected ${topology.displays.length} active display${topology.displays.length > 1 ? 's' : ''}`,
+            'success'
+          );
+        }
+      }
+    },
+    [showToast]
+  );
+
+  const handleExtendDisplays = useCallback(async () => {
+    showToast('Switching Windows to Extend Displays...', 'info');
+    const topology = await window.stageDesk.extendDisplays();
+    useSwitcherStore.getState().setDisplayTopology(topology);
+    if (topology.displays.length > 1) {
+      showToast('Extended displays active — Display 2 is ready for GO LIVE!', 'success');
+    } else {
+      showToast('Try pressing Windows + P and selecting Extend if Display 2 did not appear.', 'warn');
+    }
+  }, [showToast]);
 
   const exportPptDeck = useCallback(
     async (mediaId: string, filePath: string, force = false) => {
@@ -148,7 +191,6 @@ export const App: React.FC = () => {
     async (paths: string[]) => {
       if (paths.length === 0) return;
 
-      // Auto-route dropped audio files straight to the BGM Deck!
       const audioPaths = paths.filter((p) => isAudioFile(p));
       const visualPaths = paths.filter((p) => !isAudioFile(p));
 
@@ -193,18 +235,16 @@ export const App: React.FC = () => {
     [exportPptDeck, importAudioPaths, renderPdfDeck, showToast]
   );
 
-  // IPC Subscriptions & Display Discovery
+  // IPC Subscriptions & Display Topology Discovery
   useEffect(() => {
     const api = window.stageDesk;
     if (!api) return;
 
-    void api.getDisplays().then((displays) => {
-      useSwitcherStore.getState().setDisplays(displays);
-    });
+    void refreshDisplayTopology(false);
 
-    const unsubDisplays = api.onDisplaysChanged((displays) => {
-      useSwitcherStore.getState().setDisplays(displays);
-      showToast(`Display configuration updated (${displays.length} connected)`, 'info');
+    const unsubDisplays = api.onDisplaysChanged(() => {
+      void refreshDisplayTopology(false);
+      showToast('Display configuration updated', 'info');
     });
 
     const unsubReady = api.onOutputReady(() => {
@@ -261,7 +301,7 @@ export const App: React.FC = () => {
       unsubProgress();
       unsubLivePpt();
     };
-  }, [pushSnapshot, showToast]);
+  }, [pushSnapshot, refreshDisplayTopology, showToast]);
 
   // Auto-dismiss toasts
   useEffect(() => {
@@ -415,7 +455,6 @@ export const App: React.FC = () => {
         return;
       }
 
-      // Safety guard: never cover the laptop's own primary screen with a fullscreen always-on-top window
       let effectiveWindowed = windowed;
       if (!windowed) {
         const selectedDisplay =
@@ -426,7 +465,9 @@ export const App: React.FC = () => {
           effectiveWindowed = true;
           showToast(
             !hasExternalDisplay
-              ? 'No external HDMI / LED wall detected — opened in Test Window so your controls stay visible.'
+              ? store.likelyDuplicateMode
+                ? '2nd HDMI screen is in Duplicate mode — click "Extend" in top bar! Opened Test Window for now.'
+                : 'No external HDMI / LED wall detected — opened in Test Window so your controls stay visible.'
               : 'Selected display is your laptop screen — opened in Test Window. Pick Display 2 for fullscreen GO LIVE.',
             'warn'
           );
@@ -454,7 +495,7 @@ export const App: React.FC = () => {
     [pushSnapshot, showToast]
   );
 
-  // File Pickers for Media, Slideshows, Overlays & BGM
+  // File Pickers & Phase 3 Browser / Overlay Creators
   const handleImportClick = useCallback(async () => {
     const paths = await window.stageDesk.selectMediaFiles();
     await importPaths(paths);
@@ -484,6 +525,73 @@ export const App: React.FC = () => {
     [showToast]
   );
 
+  const handleSelectWindow = useCallback(
+    (win: CapturableWindowInfo, hideChromeBar: boolean) => {
+      const store = useSwitcherStore.getState();
+      const crop = {
+        topPercent: hideChromeBar ? 11 : 0,
+        bottomPercent: 0,
+        leftPercent: 0,
+        rightPercent: 0,
+      };
+
+      if (switchingCaptureMediaId) {
+        store.updateMediaItem(switchingCaptureMediaId, {
+          windowSourceId: win.id,
+          windowTitle: win.name,
+          windowCrop: crop,
+        });
+        if (store.program.mediaId === switchingCaptureMediaId) {
+          pushSnapshot(store.refreshActiveProgramLayer());
+        }
+        showToast(`Switched capture window to "${win.name}"`, 'success');
+      } else {
+        const created = store.addWindowCaptureMedia({
+          name: win.name,
+          sourceId: win.id,
+          windowTitle: win.name,
+          crop,
+        });
+        store.loadPreviewFromMedia(created.id);
+        showToast(`Added live window "${win.name}" to Preview`, 'success');
+      }
+
+      setSwitchingCaptureMediaId(null);
+      setWindowPickerOpen(false);
+    },
+    [pushSnapshot, showToast, switchingCaptureMediaId]
+  );
+
+  const handleAddWebUrl = useCallback(
+    (name: string, url: string) => {
+      const store = useSwitcherStore.getState();
+      const created = store.addWebUrlMedia({ name, url });
+      store.loadPreviewFromMedia(created.id);
+      showToast(`Added Web URL "${created.name}" to Preview`, 'success');
+    },
+    [showToast]
+  );
+
+  const handleOpenInteractiveBrowser = useCallback(
+    async (_mediaId: string, url: string) => {
+      const res = await window.stageDesk.openInteractiveBrowser(url);
+      if (!res.ok || !res.sourceId) {
+        showToast(res.error || 'Failed to open Interactive Browser window', 'error');
+        return;
+      }
+      const store = useSwitcherStore.getState();
+      const created = store.addWindowCaptureMedia({
+        name: `Interactive: ${res.title || url}`,
+        sourceId: res.sourceId,
+        windowTitle: res.title || 'StageDesk Interactive Browser',
+        crop: { topPercent: 0, bottomPercent: 0, leftPercent: 0, rightPercent: 0 },
+      });
+      store.loadPreviewFromMedia(created.id);
+      showToast('Interactive Browser opened & cued to Preview! Click inside it while live.', 'success');
+    },
+    [showToast]
+  );
+
   const handlePickStandby = useCallback(async () => {
     const filePath = await window.stageDesk.selectStandbyFile();
     if (!filePath) return;
@@ -506,6 +614,20 @@ export const App: React.FC = () => {
     });
     pushSnapshot(snap);
     showToast(`Logo overlay enabled: ${getFileBaseName(paths[0])}`, 'success');
+  }, [pushSnapshot, showToast]);
+
+  const handlePickCustomImageOverlay = useCallback(async () => {
+    const paths = await window.stageDesk.selectImageFiles(true);
+    if (paths.length === 0) return;
+    const store = useSwitcherStore.getState();
+    for (const p of paths) {
+      store.addImageOverlay(p);
+    }
+    pushSnapshot();
+    showToast(
+      `Added ${paths.length} Custom Image Overlay${paths.length > 1 ? 's' : ''} — drag to position and click SHOW!`,
+      'success'
+    );
   }, [pushSnapshot, showToast]);
 
   const handleImportAudio = useCallback(async () => {
@@ -551,6 +673,7 @@ export const App: React.FC = () => {
     useSwitcherStore.getState().resetShow();
     sendBgmCommand({ type: 'BGM_STOP', fadeOut: false });
     void window.stageDesk?.stopLivePpt();
+    void window.stageDesk?.closeInteractiveBrowser();
     pushSnapshot();
     showToast('Started a new blank show', 'info');
   }, [pushSnapshot, sendBgmCommand, showToast]);
@@ -620,6 +743,8 @@ export const App: React.FC = () => {
         onSaveShow={() => void handleSaveShow()}
         onToggleOutput={(windowed) => void handleToggleOutput(windowed)}
         onOpenLedMapping={() => setLedModalOpen(true)}
+        onRefreshDisplays={() => void refreshDisplayTopology(true)}
+        onExtendDisplays={() => void handleExtendDisplays()}
         onSyncOutput={() => pushSnapshot()}
       />
 
@@ -654,8 +779,15 @@ export const App: React.FC = () => {
           onAddSlideshowImages={(mediaId) => void handleAddSlideshowImages(mediaId)}
           onStartLivePpt={(mediaId) => void handleStartLivePpt(mediaId)}
           onStopLivePpt={() => void handleStopLivePpt()}
+          onSwitchCaptureWindow={(mediaId) => {
+            setSwitchingCaptureMediaId(mediaId);
+            setWindowPickerOpen(true);
+          }}
+          onOpenInteractiveBrowser={(mediaId, url) => void handleOpenInteractiveBrowser(mediaId, url)}
+          onWebNav={sendWebNavCommand}
           onPickStandby={() => void handlePickStandby()}
           onPickLogo={() => void handlePickLogo()}
+          onPickCustomImageOverlay={() => void handlePickCustomImageOverlay()}
           onImportAudio={() => void handleImportAudio()}
           onDropAudioFiles={(paths) => void importAudioPaths(paths)}
           onBgmCommand={sendBgmCommand}
@@ -665,6 +797,11 @@ export const App: React.FC = () => {
         <MediaBinPanel
           onImportClick={() => void handleImportClick()}
           onCreateSlideshowClick={() => void handleCreateSlideshowClick()}
+          onOpenWindowPicker={() => {
+            setSwitchingCaptureMediaId(null);
+            setWindowPickerOpen(true);
+          }}
+          onOpenWebUrlModal={() => setWebUrlModalOpen(true)}
           onDropFiles={(paths) => void importPaths(paths)}
           onInstantCut={handleInstantCut}
         />
@@ -674,6 +811,26 @@ export const App: React.FC = () => {
         open={ledModalOpen}
         onClose={() => setLedModalOpen(false)}
         onSyncOutput={() => pushSnapshot()}
+      />
+
+      <WindowPickerModal
+        open={windowPickerOpen}
+        title={
+          switchingCaptureMediaId
+            ? 'Switch Live Captured Window'
+            : 'Capture Live Window (Google Chrome / App)'
+        }
+        onClose={() => {
+          setSwitchingCaptureMediaId(null);
+          setWindowPickerOpen(false);
+        }}
+        onSelect={handleSelectWindow}
+      />
+
+      <WebUrlModal
+        open={webUrlModalOpen}
+        onClose={() => setWebUrlModalOpen(false)}
+        onAdd={handleAddWebUrl}
       />
 
       {/* Toast Notification */}

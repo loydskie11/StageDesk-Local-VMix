@@ -4,6 +4,7 @@ import { extname, join } from 'node:path';
 import { Readable } from 'node:stream';
 import { DisplayManager } from './services/displays';
 import { PowerPointService } from './services/powerpoint';
+import { WindowCaptureService } from './services/capture';
 import { checkPdfCache, finalizePdfCache, savePdfCachePage } from './services/pdfCache';
 import { openShowFileDialog, saveShowFileDialog } from './services/showStore';
 import type { BgmTelemetry, EndAction, OutputCommand, OutputTelemetry, ShowFileData, SlideInfo } from '../src/shared/types';
@@ -29,6 +30,7 @@ const preloadPath = join(__dirname, 'preload.cjs');
 let controlWindow: BrowserWindow | null = null;
 const displayManager = new DisplayManager(preloadPath, isDev, devUrl);
 const pptService = new PowerPointService();
+const captureService = new WindowCaptureService();
 
 function getMimeType(filePath: string): string {
   switch (extname(filePath).toLowerCase()) {
@@ -152,12 +154,14 @@ async function createControlWindow(): Promise<void> {
       contextIsolation: true,
       nodeIntegration: false,
       backgroundThrottling: false,
+      webviewTag: true,
     },
   });
 
   controlWindow.on('closed', () => {
     controlWindow = null;
     displayManager.closeOutput();
+    captureService.closeInteractiveBrowser();
     void pptService.stopLivePpt();
   });
 
@@ -239,14 +243,21 @@ function registerIpcHandlers(): void {
   );
   ipcMain.handle('show:open', () => openShowFileDialog(controlWindow));
 
-  // Display management
+  // Display management & duplicate-mode helper
   ipcMain.handle('displays:list', () => displayManager.getDisplays());
+  ipcMain.handle('displays:topology', () => displayManager.getDisplayTopology());
+  ipcMain.handle('displays:extend', () => displayManager.extendDisplays());
   ipcMain.handle('output:open', (_ev, options: { displayId: number | null; windowed: boolean }) =>
     displayManager.openOutput(options, () => {
       controlWindow?.webContents.send('output:closed');
     })
   );
   ipcMain.handle('output:close', () => displayManager.closeOutput());
+
+  // Phase 3: Window Capture & Interactive Browser Pop-out
+  ipcMain.handle('capture:list-windows', () => captureService.listCapturableWindows());
+  ipcMain.handle('browser:open-interactive', (_ev, url: string) => captureService.openInteractiveBrowser(url));
+  ipcMain.handle('browser:close-interactive', () => captureService.closeInteractiveBrowser());
 
   displayManager.onDisplaysChanged((displays) => {
     controlWindow?.webContents.send('displays:changed', displays);
@@ -311,6 +322,7 @@ app.whenReady().then(async () => {
 
 app.on('before-quit', () => {
   displayManager.closeOutput();
+  captureService.closeInteractiveBrowser();
   void pptService.stopLivePpt();
 });
 

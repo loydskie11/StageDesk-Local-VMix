@@ -237,7 +237,7 @@ describe('useSwitcherStore', () => {
 
     useSwitcherStore.getState().setBgmConfig({ volume: 0.6, autoDuck: true, duckLevel: 0.15 });
     const saved = useSwitcherStore.getState().buildShowFileData();
-    expect(saved.version).toBe(2);
+    expect(saved.version).toBe(3);
     expect(saved.bgm?.tracks).toHaveLength(2);
     expect(saved.bgm?.duckLevel).toBe(0.15);
 
@@ -277,5 +277,96 @@ describe('useSwitcherStore', () => {
     const snap3 = useSwitcherStore.getState().take('cut');
     const active3 = snap3.activeLayer === 'A' ? snap3.layerA : snap3.layerB;
     expect(active3.scaleMode).toBe('contain');
+  });
+
+  it('manages Phase 3 Multiple Custom Image Overlays (position, size, reorder, toggle, remove)', () => {
+    const img1 = useSwitcherStore.getState().addImageOverlay('C:\\Overlays\\frame.png', 'Event Frame');
+    const img2 = useSwitcherStore.getState().addImageOverlay('C:\\Overlays\\qr.png', 'Feedback QR');
+
+    expect(useSwitcherStore.getState().overlays.images).toHaveLength(2);
+    expect(img1.xPercent).toBe(50);
+
+    // Clamp & update position + size
+    useSwitcherStore.getState().updateImageOverlay(img2.id, {
+      xPercent: 85,
+      yPercent: 80,
+      widthPercent: 18,
+      opacity: 0.9,
+    });
+    const afterToggle = useSwitcherStore.getState().toggleImageOverlay(img2.id);
+    const qr = afterToggle.overlays.images.find((i) => i.id === img2.id)!;
+    expect(qr.enabled).toBe(true);
+    expect(qr.xPercent).toBe(85);
+    expect(qr.widthPercent).toBe(18);
+
+    // Reorder layers
+    useSwitcherStore.getState().reorderImageOverlay(1, 0);
+    expect(useSwitcherStore.getState().overlays.images[0].id).toBe(img2.id);
+
+    // Remove overlay
+    useSwitcherStore.getState().removeImageOverlay(img1.id);
+    expect(useSwitcherStore.getState().overlays.images).toHaveLength(1);
+  });
+
+  it('manages Phase 3 Event Countdown Timer lifecycle and wall-clock sync', () => {
+    useSwitcherStore.getState().resetTimer(120);
+    expect(useSwitcherStore.getState().overlays.timer.durationSec).toBe(120);
+    expect(useSwitcherStore.getState().overlays.timer.remainingSec).toBe(120);
+
+    const started = useSwitcherStore.getState().startTimer();
+    expect(started.overlays.timer.running).toBe(true);
+    expect(started.overlays.timer.targetEndTimeMs).not.toBeNull();
+
+    // Live nudge +60s while running
+    const nudged = useSwitcherStore.getState().nudgeTimer(60);
+    expect(nudged.overlays.timer.remainingSec).toBeGreaterThanOrEqual(179);
+
+    const paused = useSwitcherStore.getState().pauseTimer();
+    expect(paused.overlays.timer.running).toBe(false);
+    expect(paused.overlays.timer.targetEndTimeMs).toBeNull();
+
+    const visible = useSwitcherStore.getState().toggleTimerVisible();
+    expect(visible.overlays.timer.enabled).toBe(true);
+  });
+
+  it('supports Phase 3 Chrome Window Capture, Built-in Web URL, and v3 show file persistence', () => {
+    const win = useSwitcherStore.getState().addWindowCaptureMedia({
+      name: 'Google Chrome — Raffle',
+      sourceId: 'window:777:0',
+      windowTitle: 'Wheel of Names - Google Chrome',
+      crop: { topPercent: 11, bottomPercent: 0, leftPercent: 0, rightPercent: 0 },
+    });
+
+    useSwitcherStore.getState().loadPreviewFromMedia(win.id);
+    const snapWin = useSwitcherStore.getState().take('fade');
+    const activeWin = snapWin.activeLayer === 'A' ? snapWin.layerA : snapWin.layerB;
+    expect(activeWin.kind).toBe('window-capture');
+    expect(activeWin.liveSourceId).toBe('window:777:0');
+    expect(activeWin.windowCrop?.topPercent).toBe(11);
+
+    const web = useSwitcherStore.getState().addWebUrlMedia({
+      name: 'Slido Live',
+      url: 'slido.com/event',
+    });
+    expect(web.webUrl).toBe('https://slido.com/event');
+    useSwitcherStore.getState().loadPreviewFromMedia(web.id);
+    const snapWeb = useSwitcherStore.getState().take('cut');
+    const activeWeb = snapWeb.activeLayer === 'A' ? snapWeb.layerA : snapWeb.layerB;
+    expect(activeWeb.kind).toBe('web-url');
+    expect(activeWeb.webUrl).toBe('https://slido.com/event');
+
+    // v3 show file round-trip
+    useSwitcherStore.getState().addImageOverlay('C:\\Overlays\\sponsor.png', 'Sponsor');
+    useSwitcherStore.getState().setTimerConfig({ label: 'QUIZ BEE', style: 'stage' });
+    const saved = useSwitcherStore.getState().buildShowFileData();
+    expect(saved.version).toBe(3);
+    expect(saved.overlays?.images).toHaveLength(1);
+    expect(saved.overlays?.timer.label).toBe('QUIZ BEE');
+
+    useSwitcherStore.getState().resetShow();
+    useSwitcherStore.getState().loadShowFileData(saved, 'C:\\Shows\\phase3.stagedesk.json');
+    expect(useSwitcherStore.getState().overlays.images).toHaveLength(1);
+    expect(useSwitcherStore.getState().overlays.timer.style).toBe('stage');
+    expect(useSwitcherStore.getState().mediaBin.some((m) => m.type === 'web-url')).toBe(true);
   });
 });

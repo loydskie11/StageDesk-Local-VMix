@@ -1,12 +1,14 @@
 import React, { useEffect, useRef } from 'react';
-import type { EndAction, LayerContent, OutputTelemetry } from '../shared/types';
+import type { EndAction, LayerContent, OutputTelemetry, WebNavCommand, WindowCropConfig } from '../shared/types';
 import { buildMediaUrl, scaleModeToObjectFit } from '../shared/mapping';
+import type { ElectronWebviewElement } from '../vite-env';
 
 export interface LayerControlHandle {
   play: () => void;
   pause: () => void;
   restart: () => void;
   seek: (time: number) => void;
+  webNav: (cmd: WebNavCommand) => void;
 }
 
 interface CompositorLayerProps {
@@ -24,6 +26,21 @@ interface CompositorLayerProps {
   onVideoEnded: (payload: { mediaId?: string; cueId?: string; endAction?: EndAction }) => void;
 }
 
+export function computeCropBoxStyle(crop?: WindowCropConfig): React.CSSProperties {
+  const t = Math.max(0, Math.min(40, crop?.topPercent ?? 0));
+  const b = Math.max(0, Math.min(40, crop?.bottomPercent ?? 0));
+  const l = Math.max(0, Math.min(40, crop?.leftPercent ?? 0));
+  const r = Math.max(0, Math.min(40, crop?.rightPercent ?? 0));
+  const visW = Math.max(20, 100 - l - r);
+  const visH = Math.max(20, 100 - t - b);
+  return {
+    width: `${(100 / visW) * 100}%`,
+    height: `${(100 / visH) * 100}%`,
+    left: `${-(l / visW) * 100}%`,
+    top: `${-(t / visH) * 100}%`,
+  };
+}
+
 export const CompositorLayer: React.FC<CompositorLayerProps> = ({
   content,
   isActive,
@@ -39,14 +56,16 @@ export const CompositorLayer: React.FC<CompositorLayerProps> = ({
 }) => {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const liveVideoRef = useRef<HTMLVideoElement | null>(null);
+  const webviewRef = useRef<ElectronWebviewElement | null>(null);
   const liveStreamRef = useRef<MediaStream | null>(null);
   const volumeRafRef = useRef<number | null>(null);
   const pauseTimerRef = useRef<number | null>(null);
   const lastContentKeyRef = useRef<string>('');
 
   const objectFit = scaleModeToObjectFit(content.scaleMode);
+  const isCaptureKind = content.kind === 'ppt-live' || content.kind === 'window-capture';
 
-  // Expose imperative playback controls to OutputStage when this layer is active
+  // Expose imperative playback & web navigation controls to OutputStage
   useEffect(() => {
     controlRef.current = {
       play: () => {
@@ -66,17 +85,49 @@ export const CompositorLayer: React.FC<CompositorLayerProps> = ({
           videoRef.current.currentTime = Math.max(0, time);
         }
       },
+      webNav: (cmd: WebNavCommand) => {
+        const wv = webviewRef.current;
+        if (!wv) return;
+        try {
+          if (cmd.action === 'back') wv.goBack();
+          else if (cmd.action === 'forward') wv.goForward();
+          else if (cmd.action === 'reload') wv.reload();
+          else if (cmd.action === 'navigate') void wv.loadURL(cmd.url);
+          else if (cmd.action === 'zoom') wv.setZoomFactor(cmd.zoomFactor);
+        } catch {
+          // Ignore navigation errors while webview is still mounting
+        }
+      },
     };
   }, [controlRef]);
+
+  // Apply zoom and mute on Electron <webview>
+  useEffect(() => {
+    const wv = webviewRef.current;
+    if (!wv || content.kind !== 'web-url') return;
+
+    const applySettings = () => {
+      try {
+        if (typeof content.webZoom === 'number') {
+          wv.setZoomFactor(content.webZoom);
+        }
+        wv.setAudioMuted(!isActive || ftb || masterMuted);
+      } catch {
+        // Not ready yet
+      }
+    };
+
+    applySettings();
+    wv.addEventListener('dom-ready', applySettings);
+    return () => wv.removeEventListener('dom-ready', applySettings);
+  }, [content.kind, content.webUrl, content.webZoom, isActive, ftb, masterMuted]);
 
   // Apply selected audio output device via setSinkId
   useEffect(() => {
     const el = videoRef.current as (HTMLVideoElement & { setSinkId?: (id: string) => Promise<void> }) | null;
     if (!el || typeof el.setSinkId !== 'function') return;
     const sinkId = audioDeviceId || 'default';
-    void el.setSinkId(sinkId).catch(() => {
-      // Fallback gracefully if device was unplugged
-    });
+    void el.setSinkId(sinkId).catch(() => {});
   }, [audioDeviceId, content.filePath]);
 
   // Smooth volume ramp on transitions, FTB, mute, or slider moves
@@ -157,7 +208,7 @@ export const CompositorLayer: React.FC<CompositorLayerProps> = ({
     };
   }, [isActive, content.kind, content.mediaId, content.filePath, content.autoPlay, transitionToken, transitionDurationMs]);
 
-  // Attach Electron desktopCapturer stream when rendering Live Animated PPT
+  // Attach Electron desktopCapturer stream for Live PPT OR Chrome/Window Capture
   useEffect(() => {
     const cleanupStream = () => {
       if (liveStreamRef.current) {
@@ -169,7 +220,7 @@ export const CompositorLayer: React.FC<CompositorLayerProps> = ({
       }
     };
 
-    if (content.kind !== 'ppt-live' || !content.liveSourceId) {
+    if (!isCaptureKind || !content.liveSourceId) {
       cleanupStream();
       return;
     }
@@ -206,8 +257,8 @@ export const CompositorLayer: React.FC<CompositorLayerProps> = ({
             paused: false,
             ended: false,
             mediaId: content.mediaId,
-            activeKind: 'ppt-live',
-            error: err instanceof Error ? err.message : 'Failed to capture Live PowerPoint window.',
+            activeKind: content.kind,
+            error: err instanceof Error ? err.message : 'Failed to capture live window stream.',
           });
         }
       }
@@ -218,7 +269,7 @@ export const CompositorLayer: React.FC<CompositorLayerProps> = ({
       cancelled = true;
       cleanupStream();
     };
-  }, [content.kind, content.liveSourceId, content.mediaId, isActive, onTelemetry]);
+  }, [isCaptureKind, content.kind, content.liveSourceId, content.mediaId, isActive, onTelemetry]);
 
   // Report live playback telemetry when this layer is active (~10Hz)
   useEffect(() => {
@@ -256,6 +307,11 @@ export const CompositorLayer: React.FC<CompositorLayerProps> = ({
   const imageSrc = content.kind === 'image' && content.filePath ? buildMediaUrl(content.filePath) : undefined;
   const slideSrc =
     content.kind === 'ppt-slide' && content.slideImagePath ? buildMediaUrl(content.slideImagePath) : undefined;
+
+  const captureCropStyle: React.CSSProperties =
+    content.kind === 'ppt-live'
+      ? { top: '-5.2%', height: '109.5%', left: '0%', width: '100%' }
+      : computeCropBoxStyle(content.windowCrop);
 
   return (
     <div
@@ -320,27 +376,36 @@ export const CompositorLayer: React.FC<CompositorLayerProps> = ({
             className="h-full w-full select-none"
             style={{ objectFit }}
           />
-          {/* Hidden preloaders for adjacent slides so Next/Prev flips in 0ms */}
           {content.preloadImagePaths?.map((p) => (
             <img key={p} src={buildMediaUrl(p)} alt="" className="hidden" aria-hidden="true" />
           ))}
         </>
       )}
 
-      {content.kind === 'ppt-live' && (
+      {isCaptureKind && (
         <div className="relative h-full w-full overflow-hidden bg-black">
-          {/* Subtle vertical crop hides PowerPoint's thin windowed titlebar & bottom status strip */}
           <video
             ref={liveVideoRef}
             muted
             autoPlay
             playsInline
-            className="absolute left-0 w-full"
+            className="absolute"
             style={{
-              top: '-5.2%',
-              height: '109.5%',
+              ...captureCropStyle,
               objectFit,
             }}
+          />
+        </div>
+      )}
+
+      {content.kind === 'web-url' && content.webUrl && (
+        <div className="relative h-full w-full overflow-hidden bg-black">
+          <webview
+            ref={webviewRef}
+            key={content.mediaId ?? content.webUrl}
+            src={content.webUrl}
+            partition="persist:stagedesk-browser"
+            className="h-full w-full"
           />
         </div>
       )}

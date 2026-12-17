@@ -1,5 +1,11 @@
-export type MediaType = 'video' | 'ppt' | 'pdf' | 'image' | 'slideshow';
-// Phase 2+ planned future type: 'camera'
+export type MediaType =
+  | 'video'
+  | 'ppt'
+  | 'pdf'
+  | 'image'
+  | 'slideshow'
+  | 'window-capture'
+  | 'web-url';
 
 export type ScaleMode = 'contain' | 'cover' | 'stretch';
 export type EndAction = 'hold' | 'ftb' | 'next';
@@ -11,6 +17,13 @@ export interface SlideInfo {
   imagePath: string; // absolute local path to PNG/image
   title: string;
   notes: string;
+}
+
+export interface WindowCropConfig {
+  topPercent: number; // 0..40 (e.g. 11 hides Chrome tabs & address bar)
+  bottomPercent: number; // 0..40
+  leftPercent: number; // 0..40
+  rightPercent: number; // 0..40
 }
 
 export interface MediaItem {
@@ -37,6 +50,15 @@ export interface MediaItem {
   exportStatus?: 'idle' | 'exporting' | 'ready' | 'error';
   exportProgress?: { current: number; total: number };
   exportError?: string;
+
+  // Phase 3: Live Window Capture (Google Chrome, Edge, Zoom, etc.)
+  windowSourceId?: string;
+  windowTitle?: string;
+  windowCrop?: WindowCropConfig;
+
+  // Phase 3: Built-in Web URL Input
+  webUrl?: string;
+  webZoom?: number; // 0.5..2.0
 }
 
 export interface CueItem {
@@ -59,8 +81,23 @@ export interface DisplayInfo {
   id: number;
   label: string;
   bounds: { x: number; y: number; width: number; height: number };
+  physicalWidth: number;
+  physicalHeight: number;
   scaleFactor: number;
   isPrimary: boolean;
+}
+
+export interface DisplayTopologyStatus {
+  displays: DisplayInfo[];
+  physicalMonitorCount: number;
+  likelyDuplicateMode: boolean;
+}
+
+export interface CapturableWindowInfo {
+  id: string;
+  name: string;
+  thumbnailDataUrl: string;
+  isBrowser: boolean;
 }
 
 export interface CustomPixelRect {
@@ -83,15 +120,15 @@ export interface OutputConfig {
   masterMuted: boolean;
 }
 
-// ---------- Phase 2.1: Overlays & Standby Engine (Layer C) ----------
+// ---------- Overlays & Standby Engine (Layer C) ----------
 
 export type LogoPosition = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
 export type LowerThirdAccent = 'emerald' | 'amber' | 'sky' | 'red' | 'violet';
 export type LowerThirdStyle = 'bar' | 'pill';
 
 export interface StandbyConfig {
-  enabled: boolean; // Live STANDBY latch (smoothly displays standby over program)
-  showWhenBlank: boolean; // Automatically show standby whenever Program is blank
+  enabled: boolean;
+  showWhenBlank: boolean;
   filePath: string | null;
   mediaKind: 'image' | 'video' | null;
   label: string;
@@ -121,13 +158,47 @@ export interface LowerThirdOverlayConfig {
   presets: LowerThirdPreset[];
 }
 
+// Phase 3: Multiple free-positioned Custom Image Overlays
+export interface CustomImageOverlay {
+  id: string;
+  name: string;
+  filePath: string;
+  enabled: boolean;
+  xPercent: number; // 0..100 (center X anchor)
+  yPercent: number; // 0..100 (center Y anchor)
+  widthPercent: number; // 5..100 (% of stage width)
+  opacity: number; // 0.1..1
+}
+
+// Phase 3: Wall-clock synced Event Countdown Timer Overlay
+export type TimerStyle = 'pill' | 'stage';
+
+export interface TimerOverlayConfig {
+  enabled: boolean; // Visible ON AIR on Display 2
+  running: boolean;
+  durationSec: number; // Configured total duration
+  remainingSec: number; // Remaining seconds when paused
+  targetEndTimeMs: number | null; // Wall-clock end timestamp when running (0ms drift across monitors)
+  label: string; // e.g. "PROGRAM STARTS IN" / "TIME REMAINING"
+  style: TimerStyle;
+  accent: LowerThirdAccent;
+  xPercent: number; // 0..100 center anchor
+  yPercent: number; // 0..100 center anchor
+  scale: number; // 0.6..2.0
+  warningSec: number; // turns amber at <= warningSec
+  criticalSec: number; // turns red pulsing at <= criticalSec
+  timeUpText: string; // displayed at 00:00
+}
+
 export interface OverlayState {
   standby: StandbyConfig;
   logo: LogoOverlayConfig;
   lowerThird: LowerThirdOverlayConfig;
+  images: CustomImageOverlay[];
+  timer: TimerOverlayConfig;
 }
 
-// ---------- Phase 2.3: Independent Audio / BGM Deck ----------
+// ---------- Independent Audio / BGM Deck ----------
 
 export interface AudioTrack {
   id: string;
@@ -148,7 +219,7 @@ export interface BgmState {
   loop: boolean;
   fadeDurationMs: number;
   autoDuck: boolean;
-  duckLevel: number; // 0.05..0.6 (multiplier applied while AVP plays)
+  duckLevel: number; // 0.05..0.6
   muteOnFtb: boolean;
 }
 
@@ -166,10 +237,17 @@ export type BgmCommand =
   | { type: 'BGM_STOP'; fadeOut?: boolean }
   | { type: 'BGM_SEEK'; time: number };
 
+export type WebNavCommand =
+  | { action: 'back' }
+  | { action: 'forward' }
+  | { action: 'reload' }
+  | { action: 'navigate'; url: string }
+  | { action: 'zoom'; zoomFactor: number };
+
 // ---------- Compositor Layer & Sync ----------
 
 export interface LayerContent {
-  kind: 'black' | 'video' | 'ppt-slide' | 'ppt-live' | 'image';
+  kind: 'black' | 'video' | 'ppt-slide' | 'ppt-live' | 'image' | 'window-capture' | 'web-url';
   mediaId?: string;
   cueId?: string;
   title?: string;
@@ -187,8 +265,13 @@ export interface LayerContent {
   slideImagePath?: string;
   preloadImagePaths?: string[];
 
-  // For ppt-live
+  // For ppt-live or window-capture
   liveSourceId?: string;
+  windowCrop?: WindowCropConfig;
+
+  // For web-url
+  webUrl?: string;
+  webZoom?: number;
 
   // Visual presentation
   scaleMode: ScaleMode;
@@ -214,7 +297,8 @@ export type OutputCommand =
   | { type: 'VIDEO_RESTART' }
   | { type: 'VIDEO_SEEK'; time: number }
   | { type: 'UPDATE_SLIDE'; slideIndex: number; slideImagePath: string; preloadImagePaths?: string[] }
-  | { type: 'BGM_COMMAND'; payload: BgmCommand };
+  | { type: 'BGM_COMMAND'; payload: BgmCommand }
+  | { type: 'WEB_NAV'; payload: WebNavCommand };
 
 export interface OutputTelemetry {
   currentTime: number;
@@ -258,7 +342,7 @@ export interface PdfCacheCheckResult {
 }
 
 export interface ShowFileData {
-  version: 1 | 2;
+  version: 1 | 2 | 3;
   name: string;
   savedAt: string;
   mediaBin: MediaItem[];
@@ -289,8 +373,15 @@ export interface StageDeskAPI {
   savePdfCachePage: (cacheDir: string, pageIndex: number, pngBytes: Uint8Array) => Promise<{ imagePath: string }>;
   finalizePdfCache: (cacheDir: string, filePath: string, slides: SlideInfo[]) => Promise<{ ok: boolean }>;
 
+  // Phase 3: Window Capture & Interactive Browser Pop-out
+  listCapturableWindows: () => Promise<CapturableWindowInfo[]>;
+  openInteractiveBrowser: (url: string) => Promise<{ ok: boolean; sourceId?: string; title?: string; error?: string }>;
+  closeInteractiveBrowser: () => Promise<{ ok: boolean }>;
+
   // Displays & Output Window
   getDisplays: () => Promise<DisplayInfo[]>;
+  getDisplayTopology: () => Promise<DisplayTopologyStatus>;
+  extendDisplays: () => Promise<DisplayTopologyStatus>;
   openOutput: (options: { displayId: number | null; windowed: boolean }) => Promise<{ ok: boolean; error?: string }>;
   closeOutput: () => Promise<{ ok: boolean }>;
   onDisplaysChanged: (cb: (displays: DisplayInfo[]) => void) => () => void;

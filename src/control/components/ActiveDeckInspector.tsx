@@ -1,10 +1,16 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   AlertTriangle,
+  AppWindow,
+  ArrowLeft,
+  ArrowRight,
   ChevronLeft,
   ChevronRight,
+  Crop,
+  ExternalLink,
   FileText,
   Film,
+  Globe,
   Image as ImageIcon,
   Images,
   Layers,
@@ -17,9 +23,9 @@ import {
   Square,
   Trash2,
 } from 'lucide-react';
-import { isSlideDeckType, useSwitcherStore } from '../store/useSwitcherStore';
+import { isSlideDeckType, normalizeWebUrl, useSwitcherStore } from '../store/useSwitcherStore';
 import { buildMediaUrl, formatTimecode } from '../../shared/mapping';
-import type { BgmCommand, EndAction, ScaleMode } from '../../shared/types';
+import type { BgmCommand, EndAction, ScaleMode, WebNavCommand, WindowCropConfig } from '../../shared/types';
 import { OverlaysPanel } from './OverlaysPanel';
 import { BgmDeckPanel } from './BgmDeckPanel';
 
@@ -31,8 +37,12 @@ interface ActiveDeckInspectorProps {
   onAddSlideshowImages: (mediaId: string) => void;
   onStartLivePpt: (mediaId: string) => void;
   onStopLivePpt: () => void;
+  onSwitchCaptureWindow: (mediaId: string) => void;
+  onOpenInteractiveBrowser: (mediaId: string, url: string) => void;
+  onWebNav: (cmd: WebNavCommand) => void;
   onPickStandby: () => void;
   onPickLogo: () => void;
+  onPickCustomImageOverlay: () => void;
   onImportAudio: () => void;
   onDropAudioFiles: (paths: string[]) => void;
   onBgmCommand: (cmd: BgmCommand) => void;
@@ -47,8 +57,12 @@ export const ActiveDeckInspector: React.FC<ActiveDeckInspectorProps> = ({
   onAddSlideshowImages,
   onStartLivePpt,
   onStopLivePpt,
+  onSwitchCaptureWindow,
+  onOpenInteractiveBrowser,
+  onWebNav,
   onPickStandby,
   onPickLogo,
+  onPickCustomImageOverlay,
   onImportAudio,
   onDropAudioFiles,
   onBgmCommand,
@@ -86,7 +100,26 @@ export const ActiveDeckInspector: React.FC<ActiveDeckInspectorProps> = ({
 
   const activeSlideObj = media?.slides?.find((s) => s.index === activeSlideIndex);
   const anyOverlayActive =
-    overlays.standby.enabled || overlays.logo.enabled || overlays.lowerThird.enabled;
+    overlays.standby.enabled ||
+    overlays.logo.enabled ||
+    overlays.lowerThird.enabled ||
+    overlays.images.some((i) => i.enabled) ||
+    overlays.timer.enabled;
+
+  const [urlDraft, setUrlDraft] = useState(media?.webUrl ?? '');
+  useEffect(() => {
+    setUrlDraft(media?.webUrl ?? '');
+  }, [media?.id, media?.webUrl]);
+
+  const updateWindowCrop = (patch: Partial<WindowCropConfig>) => {
+    if (!media || media.type !== 'window-capture') return;
+    const current = media.windowCrop ?? { topPercent: 0, bottomPercent: 0, leftPercent: 0, rightPercent: 0 };
+    updateMediaItem(media.id, { windowCrop: { ...current, ...patch } });
+    if (isLiveTarget) {
+      refreshActiveProgramLayer();
+      onSyncOutput();
+    }
+  };
 
   const updateCueAndMaybeSync = (patch: Parameters<typeof updateCue>[1]) => {
     if (!cue) return;
@@ -165,6 +198,7 @@ export const ActiveDeckInspector: React.FC<ActiveDeckInspectorProps> = ({
         <OverlaysPanel
           onPickStandby={onPickStandby}
           onPickLogo={onPickLogo}
+          onPickCustomImageOverlay={onPickCustomImageOverlay}
           onSyncOutput={onSyncOutput}
         />
       )}
@@ -497,6 +531,233 @@ export const ActiveDeckInspector: React.FC<ActiveDeckInspectorProps> = ({
               {activeSlideObj.notes}
             </div>
           )}
+        </div>
+      )}
+
+      {/* LIVE WINDOW CAPTURE INSPECTOR (GOOGLE CHROME / APPS) */}
+      {media?.type === 'window-capture' && (
+        <div className="flex flex-1 flex-col gap-3 overflow-y-auto p-4">
+          <div className="flex items-center justify-between gap-3 rounded-lg border border-cyan-500/30 bg-zinc-950 p-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <AppWindow className="h-8 w-8 shrink-0 text-cyan-400" />
+              <div className="min-w-0">
+                <div className="truncate text-sm font-bold text-white">{cue?.label ?? media.name}</div>
+                <div className="truncate text-[11px] text-zinc-400">
+                  Capturing: {media.windowTitle || 'Selected Window'}
+                </div>
+              </div>
+            </div>
+            <button
+              onClick={() => onSwitchCaptureWindow(media.id)}
+              className="shrink-0 rounded bg-cyan-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-cyan-500"
+            >
+              Switch Window
+            </button>
+          </div>
+
+          {/* Crop Controls (Hide Chrome Tabs / Address Bar) */}
+          <div className="rounded-lg border border-zinc-800 bg-zinc-950/75 p-3 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 text-[11px] font-bold tracking-wider text-zinc-300 uppercase">
+                <Crop className="h-3.5 w-3.5 text-cyan-400" />
+                <span>Window Edge Crop (Live)</span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <button
+                  onClick={() =>
+                    updateWindowCrop({ topPercent: 0, bottomPercent: 0, leftPercent: 0, rightPercent: 0 })
+                  }
+                  className="rounded border border-zinc-700 bg-zinc-800 px-2 py-1 text-[10px] font-semibold text-zinc-200 hover:bg-zinc-700"
+                >
+                  Full Window (0%)
+                </button>
+                <button
+                  onClick={() =>
+                    updateWindowCrop({ topPercent: 11, bottomPercent: 0, leftPercent: 0, rightPercent: 0 })
+                  }
+                  className="rounded border border-cyan-500/50 bg-cyan-500/20 px-2 py-1 text-[10px] font-bold text-cyan-200 hover:bg-cyan-500/30"
+                >
+                  Hide Chrome Bar (11%)
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 text-[11px]">
+              {(
+                [
+                  { key: 'topPercent', label: 'Top Crop (Tabs / URL Bar)' },
+                  { key: 'bottomPercent', label: 'Bottom Crop' },
+                  { key: 'leftPercent', label: 'Left Crop' },
+                  { key: 'rightPercent', label: 'Right Crop' },
+                ] as const
+              ).map((edge) => {
+                const val = media.windowCrop?.[edge.key] ?? 0;
+                return (
+                  <label key={edge.key} className="block">
+                    <div className="mb-1 flex justify-between text-zinc-400">
+                      <span>{edge.label}</span>
+                      <span className="font-mono text-cyan-300">{val}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={35}
+                      step={1}
+                      value={val}
+                      onChange={(e) => updateWindowCrop({ [edge.key]: Number(e.target.value) })}
+                      className="w-full accent-cyan-400"
+                    />
+                  </label>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Display Fit */}
+          <div className="rounded-lg border border-zinc-800 bg-zinc-950/70 p-3">
+            <div className="mb-2 text-[11px] font-bold tracking-wider text-zinc-400 uppercase">
+              Window Display Fit
+            </div>
+            <div className="grid grid-cols-4 gap-1.5">
+              {(
+                [
+                  { label: 'Auto (Global)', value: undefined },
+                  { label: 'Fit', value: 'contain' },
+                  { label: 'Fill', value: 'cover' },
+                  { label: 'Stretch', value: 'stretch' },
+                ] as Array<{ label: string; value: ScaleMode | undefined }>
+              ).map((opt) => (
+                <button
+                  key={opt.label}
+                  onClick={() => setDeckScaleMode(opt.value)}
+                  className={`rounded border px-2 py-1.5 text-xs font-medium transition ${
+                    currentScaleOverride === opt.value
+                      ? 'border-emerald-500 bg-emerald-500/20 text-emerald-200'
+                      : 'border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-zinc-200'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="rounded-lg border border-zinc-800 bg-zinc-950/60 p-2.5 text-[11px] text-zinc-400">
+            <strong className="text-zinc-200">Tip:</strong> Keep Google Chrome open behind StageDesk (do not minimize it
+            to the taskbar) so Windows continues rendering live frames. Chrome audio plays through your Windows default
+            audio output automatically.
+          </div>
+        </div>
+      )}
+
+      {/* BUILT-IN WEB URL INSPECTOR */}
+      {media?.type === 'web-url' && (
+        <div className="flex flex-1 flex-col gap-3 overflow-y-auto p-4">
+          <div className="flex items-center justify-between gap-3 rounded-lg border border-cyan-500/30 bg-zinc-950 p-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <Globe className="h-8 w-8 shrink-0 text-cyan-300" />
+              <div className="min-w-0">
+                <div className="truncate text-sm font-bold text-white">{cue?.label ?? media.name}</div>
+                <div className="truncate font-mono text-[11px] text-cyan-300">{media.webUrl}</div>
+              </div>
+            </div>
+
+            <button
+              onClick={() => onOpenInteractiveBrowser(media.id, media.webUrl || urlDraft)}
+              className="flex shrink-0 items-center gap-1.5 rounded bg-cyan-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-cyan-500"
+              title="Open this URL in an interactive StageDesk browser window captured live to Display 2 (great for clicking/spinning wheels)"
+            >
+              <ExternalLink className="h-3.5 w-3.5" />
+              <span>Interactive Capture</span>
+            </button>
+          </div>
+
+          {/* Browser Navigation & Address Bar */}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!urlDraft.trim()) return;
+              const clean = normalizeWebUrl(urlDraft);
+              updateMediaItem(media.id, { webUrl: clean, filePath: clean });
+              if (isLiveTarget) {
+                onWebNav({ action: 'navigate', url: clean });
+                refreshActiveProgramLayer();
+                onSyncOutput();
+              }
+            }}
+            className="flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-950/75 p-2.5"
+          >
+            <button
+              type="button"
+              disabled={!isLiveTarget}
+              onClick={() => onWebNav({ action: 'back' })}
+              className="rounded border border-zinc-800 bg-zinc-900 p-1.5 text-zinc-300 hover:bg-zinc-800 disabled:opacity-35"
+              title="Back"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              disabled={!isLiveTarget}
+              onClick={() => onWebNav({ action: 'forward' })}
+              className="rounded border border-zinc-800 bg-zinc-900 p-1.5 text-zinc-300 hover:bg-zinc-800 disabled:opacity-35"
+              title="Forward"
+            >
+              <ArrowRight className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              disabled={!isLiveTarget}
+              onClick={() => onWebNav({ action: 'reload' })}
+              className="rounded border border-zinc-800 bg-zinc-900 p-1.5 text-zinc-300 hover:bg-zinc-800 disabled:opacity-35"
+              title="Reload Page on Output"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+            </button>
+
+            <input
+              type="text"
+              value={urlDraft}
+              onChange={(e) => setUrlDraft(e.target.value)}
+              className="flex-1 rounded border border-zinc-700 bg-zinc-900 px-2.5 py-1 font-mono text-xs text-white focus:border-cyan-400 focus:outline-none"
+            />
+            <button
+              type="submit"
+              className="rounded bg-emerald-600 px-3 py-1 text-xs font-bold text-white hover:bg-emerald-500"
+            >
+              Go
+            </button>
+          </form>
+
+          {/* Zoom Slider */}
+          <div className="rounded-lg border border-zinc-800 bg-zinc-950/75 p-3">
+            <div className="mb-1.5 flex items-center justify-between text-xs">
+              <span className="font-semibold text-zinc-300">Page Zoom</span>
+              <span className="font-mono text-cyan-300">{Math.round((media.webZoom ?? 1) * 100)}%</span>
+            </div>
+            <input
+              type="range"
+              min={0.5}
+              max={2}
+              step={0.05}
+              value={media.webZoom ?? 1}
+              onChange={(e) => {
+                const z = Number(e.target.value);
+                updateMediaItem(media.id, { webZoom: z });
+                if (isLiveTarget) {
+                  onWebNav({ action: 'zoom', zoomFactor: z });
+                  refreshActiveProgramLayer();
+                  onSyncOutput();
+                }
+              }}
+              className="w-full accent-cyan-400"
+            />
+          </div>
+
+          <div className="rounded-lg border border-zinc-800 bg-zinc-950/60 p-2.5 text-[11px] text-zinc-400">
+            Need to click buttons, spin a raffle wheel, or sign in interactively on Display 1 while Display 2 mirrors
+            every click live? Click <strong className="text-cyan-300">Interactive Capture</strong> above!
+          </div>
         </div>
       )}
 

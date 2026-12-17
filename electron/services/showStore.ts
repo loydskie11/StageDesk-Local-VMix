@@ -46,17 +46,20 @@ export async function openShowFileDialog(
     const parsed = JSON.parse(raw) as ShowFileData;
     if (
       !parsed ||
-      (parsed.version !== 1 && parsed.version !== 2) ||
+      (parsed.version !== 1 && parsed.version !== 2 && parsed.version !== 3) ||
       !Array.isArray(parsed.mediaBin) ||
       !Array.isArray(parsed.rundown)
     ) {
       return { canceled: false, error: 'Invalid or unsupported StageDesk show file format.' };
     }
 
-    // Mark any moved/missing files so the operator gets immediate warning badges
+    // Mark any moved/missing disk files (skip virtual sources like slideshow, window-capture, web-url)
     const checkedMedia = parsed.mediaBin.map((item) => ({
       ...item,
-      missing: item.type === 'slideshow' ? false : !existsSync(item.filePath),
+      missing:
+        item.type === 'slideshow' || item.type === 'window-capture' || item.type === 'web-url'
+          ? false
+          : !existsSync(item.filePath),
     }));
 
     const checkedBgm = parsed.bgm

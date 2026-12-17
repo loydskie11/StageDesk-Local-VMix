@@ -1,7 +1,8 @@
 import { app, BrowserWindow, screen, type Display } from 'electron';
+import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import type { DisplayInfo } from '../../src/shared/types';
+import type { DisplayInfo, DisplayTopologyStatus } from '../../src/shared/types';
 
 export class DisplayManager {
   private outputWindow: BrowserWindow | null = null;
@@ -11,15 +12,75 @@ export class DisplayManager {
 
   getDisplays(): DisplayInfo[] {
     const primaryId = screen.getPrimaryDisplay().id;
-    return screen.getAllDisplays().map((d: Display, idx: number) => ({
-      id: d.id,
-      label: d.label
-        ? `Display ${idx + 1}: ${d.label} (${d.bounds.width}×${d.bounds.height})${d.id === primaryId ? ' — Primary' : ''}`
-        : `Display ${idx + 1} (${d.bounds.width}×${d.bounds.height})${d.id === primaryId ? ' — Laptop / Primary' : ' — External HDMI / LED Wall'}`,
-      bounds: { ...d.bounds },
-      scaleFactor: d.scaleFactor,
-      isPrimary: d.id === primaryId,
-    }));
+    return screen.getAllDisplays().map((d: Display, idx: number) => {
+      const physicalWidth = Math.round(d.bounds.width * d.scaleFactor);
+      const physicalHeight = Math.round(d.bounds.height * d.scaleFactor);
+      const resLabel = `${physicalWidth}×${physicalHeight}`;
+
+      return {
+        id: d.id,
+        label: d.label
+          ? `Display ${idx + 1}: ${d.label} (${resLabel})${d.id === primaryId ? ' — Primary' : ''}`
+          : `Display ${idx + 1} (${resLabel})${d.id === primaryId ? ' — Laptop / Primary' : ' — External HDMI / LED Wall'}`,
+        bounds: { ...d.bounds },
+        physicalWidth,
+        physicalHeight,
+        scaleFactor: d.scaleFactor,
+        isPrimary: d.id === primaryId,
+      };
+    });
+  }
+
+  private countActivePhysicalMonitors(): Promise<number> {
+    if (process.platform !== 'win32') {
+      return Promise.resolve(screen.getAllDisplays().length);
+    }
+
+    return new Promise((resolve) => {
+      execFile(
+        'powershell.exe',
+        [
+          '-NoProfile',
+          '-ExecutionPolicy',
+          'Bypass',
+          '-Command',
+          '@(Get-CimInstance -Namespace root\\wmi -ClassName WmiMonitorID -ErrorAction SilentlyContinue | Where-Object { $_.Active }).Count',
+        ],
+        { windowsHide: true, timeout: 4000 },
+        (err, stdout) => {
+          if (err) {
+            resolve(screen.getAllDisplays().length);
+            return;
+          }
+          const parsed = Number.parseInt(stdout.trim(), 10);
+          resolve(Number.isFinite(parsed) && parsed > 0 ? parsed : screen.getAllDisplays().length);
+        }
+      );
+    });
+  }
+
+  async getDisplayTopology(): Promise<DisplayTopologyStatus> {
+    const displays = this.getDisplays();
+    const physicalMonitorCount = await this.countActivePhysicalMonitors();
+    return {
+      displays,
+      physicalMonitorCount,
+      likelyDuplicateMode: physicalMonitorCount > displays.length && displays.length === 1,
+    };
+  }
+
+  async extendDisplays(): Promise<DisplayTopologyStatus> {
+    if (process.platform === 'win32') {
+      const displaySwitch = join(process.env.WINDIR || 'C:\\Windows', 'System32', 'DisplaySwitch.exe');
+      if (existsSync(displaySwitch)) {
+        await new Promise<void>((resolve) => {
+          execFile(displaySwitch, ['/extend'], { windowsHide: true, timeout: 5000 }, () => resolve());
+        });
+        // Give Windows DWM ~1.4s to update display bounds
+        await new Promise((r) => setTimeout(r, 1400));
+      }
+    }
+    return this.getDisplayTopology();
   }
 
   getOutputWindow(): BrowserWindow | null {
@@ -42,7 +103,6 @@ export class DisplayManager {
   ): Promise<{ ok: boolean; error?: string }> {
     this.onClosedCallback = onClosed;
 
-    // Close existing output window if open so we snap cleanly to new target display/mode
     if (this.outputWindow && !this.outputWindow.isDestroyed()) {
       const oldWin = this.outputWindow;
       this.outputWindow = null;
@@ -55,7 +115,6 @@ export class DisplayManager {
 
     let targetDisplay = displays.find((d) => d.id === options.displayId);
     if (!targetDisplay) {
-      // Prefer first non-primary external display if available
       targetDisplay = displays.find((d) => d.id !== primary.id) ?? primary;
     }
 
@@ -85,6 +144,7 @@ export class DisplayManager {
         contextIsolation: true,
         nodeIntegration: false,
         backgroundThrottling: false,
+        webviewTag: true,
       },
     });
 
@@ -120,7 +180,6 @@ export class DisplayManager {
 
     win.showInactive();
     if (!isWindowed) {
-      // Enforce exact display bounds after show on Windows high-DPI displays
       win.setBounds(targetDisplay.bounds);
     }
 

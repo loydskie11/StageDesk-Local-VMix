@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
 import {
   AlertTriangle,
+  AppWindow,
   FileText,
   Film,
   FolderPlus,
+  Globe,
   Image as ImageIcon,
   Images,
   Loader2,
@@ -20,6 +22,8 @@ import type { MediaType } from '../../shared/types';
 interface MediaBinPanelProps {
   onImportClick: () => void;
   onCreateSlideshowClick: () => void;
+  onOpenWindowPicker: () => void;
+  onOpenWebUrlModal: () => void;
   onDropFiles: (paths: string[]) => void;
   onInstantCut: (mediaId: string) => void;
 }
@@ -34,6 +38,10 @@ function MediaIcon({ type }: { type: MediaType }) {
       return <ImageIcon className="h-4 w-4 shrink-0 text-violet-400" />;
     case 'slideshow':
       return <Images className="h-4 w-4 shrink-0 text-violet-300" />;
+    case 'window-capture':
+      return <AppWindow className="h-4 w-4 shrink-0 text-cyan-400" />;
+    case 'web-url':
+      return <Globe className="h-4 w-4 shrink-0 text-cyan-300" />;
     case 'video':
     default:
       return <Film className="h-4 w-4 shrink-0 text-sky-400" />;
@@ -43,6 +51,8 @@ function MediaIcon({ type }: { type: MediaType }) {
 export const MediaBinPanel: React.FC<MediaBinPanelProps> = ({
   onImportClick,
   onCreateSlideshowClick,
+  onOpenWindowPicker,
+  onOpenWebUrlModal,
   onDropFiles,
   onInstantCut,
 }) => {
@@ -55,12 +65,13 @@ export const MediaBinPanel: React.FC<MediaBinPanelProps> = ({
   const removeMediaItem = useSwitcherStore((s) => s.removeMediaItem);
   const showToast = useSwitcherStore((s) => s.showToast);
 
-  const [filter, setFilter] = useState<'all' | 'video' | 'ppt' | 'pdf' | 'img'>('all');
+  const [filter, setFilter] = useState<'all' | 'video' | 'ppt' | 'pdf' | 'img' | 'web'>('all');
   const [draggingOver, setDraggingOver] = useState(false);
 
   const filtered = mediaBin.filter((m) => {
     if (filter === 'all') return true;
     if (filter === 'img') return m.type === 'image' || m.type === 'slideshow';
+    if (filter === 'web') return m.type === 'window-capture' || m.type === 'web-url';
     return m.type === filter;
   });
 
@@ -91,39 +102,60 @@ export const MediaBinPanel: React.FC<MediaBinPanelProps> = ({
       }`}
     >
       {/* Header */}
-      <div className="flex items-center justify-between border-b border-zinc-800 px-3 py-2">
-        <div>
-          <h2 className="text-xs font-bold tracking-wider text-zinc-200 uppercase">Media Bin</h2>
-          <p className="text-[10px] text-zinc-500">AVP, PPT, PDF &amp; Images</p>
-        </div>
-        <div className="flex items-center gap-1">
-          <button
-            onClick={onCreateSlideshowClick}
-            className="flex items-center gap-1 rounded border border-zinc-700 bg-zinc-800 px-2 py-1 text-[10px] font-semibold text-violet-200 hover:bg-zinc-700"
-            title="Bundle multiple images into a slideshow deck (certificates, photos)"
-          >
-            <Images className="h-3 w-3" />
-            <span>Deck</span>
-          </button>
+      <div className="flex flex-col gap-1.5 border-b border-zinc-800 px-3 py-2">
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="text-xs font-bold tracking-wider text-zinc-200 uppercase">Media Bin</h2>
+            <p className="text-[10px] text-zinc-500">AVP, PPT, PDF, Images &amp; Browser</p>
+          </div>
           <button
             onClick={onImportClick}
-            className="flex items-center gap-1 rounded bg-emerald-600 px-2 py-1 text-[11px] font-semibold text-white hover:bg-emerald-500"
+            className="flex items-center gap-1 rounded bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-500"
           >
             <FolderPlus className="h-3.5 w-3.5" />
             <span>Import</span>
           </button>
         </div>
+
+        {/* Phase 2/3 Quick Live Input Creators */}
+        <div className="grid grid-cols-3 gap-1">
+          <button
+            onClick={onOpenWindowPicker}
+            className="flex items-center justify-center gap-1 rounded border border-cyan-500/35 bg-cyan-950/40 py-1 text-[10px] font-semibold text-cyan-200 hover:bg-cyan-600/30"
+            title="Capture live Google Chrome or any open app window"
+          >
+            <AppWindow className="h-3 w-3" />
+            <span>+ Chrome</span>
+          </button>
+          <button
+            onClick={onOpenWebUrlModal}
+            className="flex items-center justify-center gap-1 rounded border border-cyan-500/30 bg-zinc-950 py-1 text-[10px] font-semibold text-cyan-300 hover:bg-zinc-800"
+            title="Add a Built-in Web URL cue (Wheel of Names, Canva, Slido)"
+          >
+            <Globe className="h-3 w-3" />
+            <span>+ Web URL</span>
+          </button>
+          <button
+            onClick={onCreateSlideshowClick}
+            className="flex items-center justify-center gap-1 rounded border border-zinc-800 bg-zinc-950 py-1 text-[10px] font-semibold text-violet-300 hover:bg-zinc-800"
+            title="Bundle multiple images into a slideshow deck"
+          >
+            <Images className="h-3 w-3" />
+            <span>+ Deck</span>
+          </button>
+        </div>
       </div>
 
       {/* Filter Tabs */}
-      <div className="grid grid-cols-5 gap-1 border-b border-zinc-800 bg-zinc-950/60 px-2 py-1.5 text-[10px]">
+      <div className="grid grid-cols-6 gap-0.5 border-b border-zinc-800 bg-zinc-950/60 px-1.5 py-1 text-[10px]">
         {(
           [
-            { id: 'all', label: `All (${mediaBin.length})` },
+            { id: 'all', label: 'All' },
             { id: 'video', label: 'AVP' },
             { id: 'ppt', label: 'PPT' },
             { id: 'pdf', label: 'PDF' },
             { id: 'img', label: 'IMG' },
+            { id: 'web', label: 'WEB' },
           ] as const
         ).map((tab) => (
           <button
@@ -145,7 +177,7 @@ export const MediaBinPanel: React.FC<MediaBinPanelProps> = ({
             <Upload className="h-7 w-7 mb-2 opacity-40" />
             <p className="text-xs font-medium text-zinc-400">Drag &amp; drop media here</p>
             <p className="mt-1 text-[10px] text-zinc-500">
-              .mp4, .mov, .pptx, .pdf (Canva), .png/.jpg, or .mp3 (auto-routed to BGM)
+              .mp4, .pptx, .pdf, .png/.jpg, .mp3 — or click <strong>+ Chrome</strong> / <strong>+ Web URL</strong> above
             </p>
           </div>
         ) : (
@@ -176,6 +208,12 @@ export const MediaBinPanel: React.FC<MediaBinPanelProps> = ({
                       <span>{item.duration ? formatTimecode(item.duration) : 'AVP Video'}</span>
                     )}
                     {item.type === 'image' && <span>Still Graphic</span>}
+                    {item.type === 'window-capture' && (
+                      <span className="truncate text-cyan-400">Live Window Capture</span>
+                    )}
+                    {item.type === 'web-url' && (
+                      <span className="truncate text-cyan-300">{item.webUrl?.replace(/^https?:\/\//i, '')}</span>
+                    )}
                     {(item.type === 'ppt' || item.type === 'pdf') && item.exportStatus === 'exporting' && (
                       <span className="inline-flex items-center gap-1 text-amber-300">
                         <Loader2 className="h-2.5 w-2.5 animate-spin" />

@@ -64,20 +64,25 @@ Your **laptop screen** is the control desk, and your **external HDMI TV / LED wa
 
 ---
 
-## 4. Phase 2 Pro Features (Overlays, Canva PDFs, Image Decks & BGM)
+## 4. Pro Features (Overlays Studio, Event Timer, Browser/Chrome & BGM)
 
-### A. Standby Backdrop, School Logo & Animated Lower-Thirds (`OVERLAYS` Tab)
-Click the **`OVERLAYS`** tab in the bottom-center panel:
-1. **Standby Motion Backdrop:** Pick a looping `.mp4` motion background or event banner image. Press **`F11`** (or click **`STANDBY`** in the center strip) anytime between speakers — way cleaner than a blank black screen! Turning on *Auto-show when Program is blank* displays it automatically whenever Program is cleared.
-2. **School / Event Logo Bug:** Pick a transparent `.png` logo, choose its corner (`Top L/R`, `Bot L/R`), adjust Size & Opacity, and toggle **`LOGO ON/OFF`** anytime (also available as a quick pill in the center strip).
-3. **Animated Lower-Thirds:** Add presets for every speaker/segment (e.g., *Dr. Maria Santos — School Principal*), pick an accent color and Bar/Pill style, and click **`SHOW`** / **`HIDE`** to smoothly animate their name card over live AVPs or PPTs!
+### A. Custom Image Overlays, Event Timer, Standby & Lower-Thirds (`OVERLAYS` Tab)
+Click the **`OVERLAYS`** tab in the bottom-center panel — organized into 4 sub-tabs:
+1. **Images (Multiple Free-Positioned Overlays):** Click **`+ Add Image Overlay`** to add QR codes, sponsor banners, or transparent PNG event frames. **Drag images directly on the 16:9 stage preview** to position them, adjust Width %, Opacity, or click **`Center`** / **`Full Frame`**, and toggle multiple overlays **`ON AIR`** simultaneously!
+2. **Timer (Event Countdown Overlay):** Choose quick presets (`1m`–`15m`) or set custom `Min : Sec`, type a custom label (e.g., *PROGRAM STARTS IN*, *SPEAKER TIMER*, *QUIZ BEE*), switch between **`Compact Corner Pill`** and **`Big Center Stage`**, adjust position & scale, nudge live with **`-30s` / `+1m`**, and toggle **`TIMER ON AIR`** (also accessible anytime via the quick **`TMR`** pill in the center strip).
+3. **Standby & Logo:** Pick a looping `.mp4` motion background or banner (`F11` / **`STANDBY`**) and a persistent transparent PNG corner Logo Bug.
+4. **Lower-3rds:** Save speaker name presets and animate them cleanly over live AVPs or PPTs.
 
-### B. Canva PDFs, Posters & Multi-Image Slideshows
+### B. Live Google Chrome & Built-in Web URL Display
+- **Capture Real Google Chrome (`+ Chrome` in Media Bin):** Click **`+ Chrome`** to pick any open Google Chrome (or Edge / Zoom / Canva) window. Keeps all your Google logins, interactive clicks, and scrolling! Leave **"Auto-crop top 11%"** checked (or tweak Top/Bottom/Left/Right % live in Deck Control) to hide Chrome's tabs and address bar cleanly on the LED wall. *(Keep Chrome un-minimized behind StageDesk.)*
+- **Built-in Web URL (`+ Web URL` in Media Bin):** Paste any URL (Wheel of Names, Canva publish link, Slido/Mentimeter, scoreboard) directly as a cue with Back/Forward/Reload/Zoom controls — or click **`Interactive Capture`** inside Deck Control to pop out a clean interactive browser window whose every click mirrors live to Display 2!
+
+### C. Canva PDFs, Posters & Multi-Image Slideshows
 - **Canva PDF Exports (`.pdf`):** Drag and drop any `.pdf` into the **Media Bin** — StageDesk renders every page offline at Full HD and caches them locally so flipping pages (`←`/`→`) is instant, just like PowerPoint!
 - **Single Posters / Certificates:** Drop any `.png`/`.jpg`/`.webp` into the Media Bin to cue it as a crisp full-screen still graphic.
-- **Multi-Image Slideshow Deck:** Click **`Deck`** in the Media Bin header, select multiple photos/certificates, and StageDesk bundles them into a reorderable slideshow deck with thumbnail navigation.
+- **Multi-Image Slideshow Deck:** Click **`+ Deck`** in the Media Bin header, select multiple photos/certificates, and StageDesk bundles them into a reorderable slideshow deck with thumbnail navigation.
 
-### C. Background Music & Stingers (`BGM` Tab)
+### D. Background Music & Stingers (`BGM` Tab)
 Click the **`BGM`** tab in the bottom-center panel (or simply drag `.mp3`/`.wav`/`.m4a` files anywhere onto the Media Bin — they auto-route to BGM!):
 - **Continuous Playback:** BGM plays independently in the Program Output window, so music keeps playing smoothly while you flip PPT slides, PDFs, images, or Standby!
 - **Smooth Fade In / Fade Out:** Use **`Fade In`** and **`Fade Out`** for smooth broadcast transitions instead of abrupt cuts.

@@ -37,7 +37,13 @@ const api: StageDeskAPI = {
   finalizePdfCache: (cacheDir: string, filePath: string, slides: SlideInfo[]) =>
     ipcRenderer.invoke('pdf:finalize-cache', cacheDir, filePath, slides),
 
+  listCapturableWindows: () => ipcRenderer.invoke('capture:list-windows'),
+  openInteractiveBrowser: (url: string) => ipcRenderer.invoke('browser:open-interactive', url),
+  closeInteractiveBrowser: () => ipcRenderer.invoke('browser:close-interactive'),
+
   getDisplays: () => ipcRenderer.invoke('displays:list'),
+  getDisplayTopology: () => ipcRenderer.invoke('displays:topology'),
+  extendDisplays: () => ipcRenderer.invoke('displays:extend'),
   openOutput: (options) => ipcRenderer.invoke('output:open', options),
   closeOutput: () => ipcRenderer.invoke('output:close'),
   onDisplaysChanged: (cb) => subscribe<DisplayInfo[]>('displays:changed', cb),

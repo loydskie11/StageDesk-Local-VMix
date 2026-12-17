@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
 import {
+  AppWindow,
   ChevronRight,
   FileText,
   Film,
+  Globe,
   GripVertical,
   Heading,
   Image as ImageIcon,
@@ -180,6 +182,10 @@ export const RundownPanel: React.FC<RundownPanelProps> = ({ onTakeCue }) => {
                   <Images className="h-4 w-4 shrink-0 text-violet-300" />
                 ) : media?.type === 'image' ? (
                   <ImageIcon className="h-4 w-4 shrink-0 text-violet-400" />
+                ) : media?.type === 'window-capture' ? (
+                  <AppWindow className="h-4 w-4 shrink-0 text-cyan-400" />
+                ) : media?.type === 'web-url' ? (
+                  <Globe className="h-4 w-4 shrink-0 text-cyan-300" />
                 ) : (
                   <Film className="h-4 w-4 shrink-0 text-sky-400" />
                 )}
@@ -220,7 +226,11 @@ export const RundownPanel: React.FC<RundownPanelProps> = ({ onTakeCue }) => {
                             ? 'DECK'
                             : media?.type === 'image'
                               ? 'IMG'
-                              : 'AVP'}
+                              : media?.type === 'window-capture'
+                                ? 'CHROME / WIN'
+                                : media?.type === 'web-url'
+                                  ? 'WEB URL'
+                                  : 'AVP'}
                     </span>
                     {(media?.type === 'ppt' || media?.type === 'pdf' || media?.type === 'slideshow') &&
                     media.slideCount ? (

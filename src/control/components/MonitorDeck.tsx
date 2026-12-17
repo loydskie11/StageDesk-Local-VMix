@@ -1,8 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  AppWindow,
   FastForward,
   FileText,
   Film,
+  Globe,
   Pause,
   Play,
   Presentation,
@@ -17,7 +19,8 @@ import {
 import { isSlideDeckType, useSwitcherStore } from '../store/useSwitcherStore';
 import { buildMediaUrl, formatTimecode, scaleModeToObjectFit } from '../../shared/mapping';
 import { OverlayLayer } from '../../output/OverlayLayer';
-import type { LayerContent, ScaleMode } from '../../shared/types';
+import { computeCropBoxStyle } from '../../output/CompositorLayer';
+import type { LayerContent, ScaleMode, WindowCropConfig } from '../../shared/types';
 
 interface MonitorDeckProps {
   onCut: () => void;
@@ -32,7 +35,12 @@ interface MonitorDeckProps {
   onSyncOutput: () => void;
 }
 
-const LiveStreamPreview: React.FC<{ sourceId: string; scaleMode: ScaleMode }> = ({ sourceId, scaleMode }) => {
+const LiveStreamPreview: React.FC<{
+  sourceId: string;
+  scaleMode: ScaleMode;
+  isPptLive?: boolean;
+  windowCrop?: WindowCropConfig;
+}> = ({ sourceId, scaleMode, isPptLive = false, windowCrop }) => {
   const videoRef = useRef<HTMLVideoElement | null>(null);
 
   useEffect(() => {
@@ -70,6 +78,10 @@ const LiveStreamPreview: React.FC<{ sourceId: string; scaleMode: ScaleMode }> = 
     };
   }, [sourceId]);
 
+  const cropStyle: React.CSSProperties = isPptLive
+    ? { top: '-5.2%', height: '109.5%', left: '0%', width: '100%' }
+    : computeCropBoxStyle(windowCrop);
+
   return (
     <div className="relative h-full w-full overflow-hidden bg-black">
       <video
@@ -77,10 +89,9 @@ const LiveStreamPreview: React.FC<{ sourceId: string; scaleMode: ScaleMode }> = 
         muted
         autoPlay
         playsInline
-        className="absolute left-0 w-full"
+        className="absolute"
         style={{
-          top: '-5.2%',
-          height: '109.5%',
+          ...cropStyle,
           objectFit: scaleModeToObjectFit(scaleMode),
         }}
       />
@@ -120,6 +131,7 @@ export const MonitorDeck: React.FC<MonitorDeckProps> = ({
   const setInspectorTarget = useSwitcherStore((s) => s.setInspectorTarget);
   const toggleLogoOverlay = useSwitcherStore((s) => s.toggleLogoOverlay);
   const toggleLowerThird = useSwitcherStore((s) => s.toggleLowerThird);
+  const toggleTimerVisible = useSwitcherStore((s) => s.toggleTimerVisible);
 
   const programMirrorVideoRef = useRef<HTMLVideoElement | null>(null);
   const previewVideoRef = useRef<HTMLVideoElement | null>(null);
@@ -306,7 +318,33 @@ export const MonitorDeck: React.FC<MonitorDeckProps> = ({
           )}
 
           {previewIsLivePpt && livePpt.sourceId && (
-            <LiveStreamPreview sourceId={livePpt.sourceId} scaleMode={previewScale} />
+            <LiveStreamPreview sourceId={livePpt.sourceId} scaleMode={previewScale} isPptLive />
+          )}
+
+          {previewMedia?.type === 'window-capture' && previewMedia.windowSourceId && (
+            <LiveStreamPreview
+              sourceId={previewMedia.windowSourceId}
+              scaleMode={previewScale}
+              windowCrop={previewMedia.windowCrop}
+            />
+          )}
+
+          {previewMedia?.type === 'window-capture' && !previewMedia.windowSourceId && (
+            <div className="flex flex-col items-center gap-1.5 text-zinc-400 px-4 text-center">
+              <AppWindow className="h-7 w-7 text-cyan-400" />
+              <span className="text-xs">Window source disconnected — click Switch Window in Deck Control</span>
+            </div>
+          )}
+
+          {previewMedia?.type === 'web-url' && (
+            <div className="flex flex-col items-center justify-center gap-2 px-6 text-center">
+              <Globe className="h-8 w-8 text-cyan-400" />
+              <div className="text-xs font-bold text-white">{previewCue?.label ?? previewMedia.name}</div>
+              <div className="max-w-full truncate rounded bg-zinc-900 px-2.5 py-1 font-mono text-[10px] text-cyan-300 border border-zinc-800">
+                {previewMedia.webUrl}
+              </div>
+              <span className="text-[10px] text-zinc-500">Ready — Fade or Cut to display live on Output</span>
+            </div>
           )}
 
           {previewMedia && isSlideDeckType(previewMedia.type) && !previewIsLivePpt && previewSlide && (
@@ -403,7 +441,11 @@ export const MonitorDeck: React.FC<MonitorDeckProps> = ({
                     ? 'Canva / PDF Deck'
                     : previewMedia.type === 'slideshow'
                       ? 'Image Slideshow'
-                      : 'Still Graphic / Poster'
+                      : previewMedia.type === 'window-capture'
+                        ? 'Live Chrome / Window Capture'
+                        : previewMedia.type === 'web-url'
+                          ? 'Built-in Web URL'
+                          : 'Still Graphic / Poster'
                 : 'Ready to cue'}
             </span>
             <span className="font-mono text-zinc-500">Enter = CUT • Space = FADE</span>
@@ -484,7 +526,7 @@ export const MonitorDeck: React.FC<MonitorDeckProps> = ({
         </div>
 
         {/* Quick Layer C Overlay Pills */}
-        <div className="grid grid-cols-2 gap-1">
+        <div className="grid grid-cols-3 gap-1">
           <button
             onClick={() => {
               if (!overlays.logo.filePath) {
@@ -501,7 +543,7 @@ export const MonitorDeck: React.FC<MonitorDeckProps> = ({
             }`}
             title="Toggle School/Event Logo Overlay"
           >
-            LOGO {overlays.logo.enabled ? 'ON' : 'OFF'}
+            LOGO
           </button>
           <button
             onClick={() => {
@@ -519,7 +561,21 @@ export const MonitorDeck: React.FC<MonitorDeckProps> = ({
             }`}
             title="Toggle Animated Lower-Third Title Card"
           >
-            L3 {overlays.lowerThird.enabled ? 'ON' : 'OFF'}
+            L3
+          </button>
+          <button
+            onClick={() => {
+              toggleTimerVisible();
+              onSyncOutput();
+            }}
+            className={`rounded border py-1 text-[10px] font-bold transition ${
+              overlays.timer.enabled
+                ? 'border-cyan-400 bg-cyan-500/25 text-cyan-200'
+                : 'border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-zinc-200'
+            }`}
+            title="Toggle Event Countdown Timer Overlay ON/OFF"
+          >
+            TMR
           </button>
         </div>
 
@@ -635,7 +691,29 @@ export const MonitorDeck: React.FC<MonitorDeckProps> = ({
           )}
 
           {activeLayerContent.kind === 'ppt-live' && activeLayerContent.liveSourceId && (
-            <LiveStreamPreview sourceId={activeLayerContent.liveSourceId} scaleMode={activeLayerContent.scaleMode} />
+            <LiveStreamPreview
+              sourceId={activeLayerContent.liveSourceId}
+              scaleMode={activeLayerContent.scaleMode}
+              isPptLive
+            />
+          )}
+
+          {activeLayerContent.kind === 'window-capture' && activeLayerContent.liveSourceId && (
+            <LiveStreamPreview
+              sourceId={activeLayerContent.liveSourceId}
+              scaleMode={activeLayerContent.scaleMode}
+              windowCrop={activeLayerContent.windowCrop}
+            />
+          )}
+
+          {activeLayerContent.kind === 'web-url' && (
+            <div className="flex flex-col items-center justify-center gap-1.5 px-6 text-center">
+              <Globe className="h-8 w-8 text-cyan-400 animate-pulse" />
+              <div className="text-xs font-bold text-white">LIVE WEB PAGE ON OUTPUT</div>
+              <div className="max-w-full truncate rounded bg-zinc-900 px-2.5 py-1 font-mono text-[10px] text-cyan-300 border border-zinc-800">
+                {activeLayerContent.webUrl}
+              </div>
+            </div>
           )}
 
           {/* Live Mirror of Layer C (Standby, Logo Bug, Animated Lower-Third) */}

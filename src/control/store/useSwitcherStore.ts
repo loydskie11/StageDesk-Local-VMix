@@ -1,10 +1,13 @@
 import { create } from 'zustand';
+import { computeTimerRemainingSec } from '../../output/OverlayLayer';
 import type {
   AudioTrack,
   BgmState,
   BgmTelemetry,
   CueItem,
+  CustomImageOverlay,
   DisplayInfo,
+  DisplayTopologyStatus,
   LayerContent,
   LivePptStatus,
   LogoOverlayConfig,
@@ -18,7 +21,9 @@ import type {
   ShowFileData,
   SlideInfo,
   StandbyConfig,
+  TimerOverlayConfig,
   TransitionType,
+  WindowCropConfig,
 } from '../../shared/types';
 
 function makeId(prefix: string): string {
@@ -28,6 +33,12 @@ function makeId(prefix: string): string {
 export function getFileBaseName(filePath: string): string {
   const parts = filePath.split(/[\\/]/);
   return parts[parts.length - 1] || filePath;
+}
+
+export function normalizeWebUrl(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return 'https://example.com';
+  return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
 }
 
 export function inferMediaType(filePath: string): MediaType | null {
@@ -124,6 +135,30 @@ export function buildLayerContent(params: {
     };
   }
 
+  if (media.type === 'window-capture') {
+    return {
+      kind: 'window-capture',
+      mediaId: media.id,
+      cueId: cue?.id,
+      title: cue?.label ?? media.name,
+      liveSourceId: media.windowSourceId,
+      windowCrop: media.windowCrop ?? { topPercent: 0, bottomPercent: 0, leftPercent: 0, rightPercent: 0 },
+      scaleMode,
+    };
+  }
+
+  if (media.type === 'web-url') {
+    return {
+      kind: 'web-url',
+      mediaId: media.id,
+      cueId: cue?.id,
+      title: cue?.label ?? media.name,
+      webUrl: media.webUrl,
+      webZoom: media.webZoom ?? 1,
+      scaleMode,
+    };
+  }
+
   // PowerPoint Live Animated Mode
   if (
     media.type === 'ppt' &&
@@ -191,6 +226,9 @@ export interface SwitcherState {
 
   inspectorTarget: InspectorTab;
   displays: DisplayInfo[];
+  physicalMonitorCount: number;
+  likelyDuplicateMode: boolean;
+
   outputConfig: OutputConfig;
   overlays: OverlayState;
   bgm: BgmState;
@@ -209,6 +247,7 @@ export interface SwitcherState {
   setShowFilePath: (path: string | null) => void;
   setInspectorTarget: (target: InspectorTab) => void;
   setDisplays: (displays: DisplayInfo[]) => void;
+  setDisplayTopology: (topology: DisplayTopologyStatus) => void;
   setOutputConfig: (partial: Partial<OutputConfig>) => void;
   setTelemetry: (telemetry: OutputTelemetry) => void;
   setBgmTelemetry: (telemetry: BgmTelemetry) => void;
@@ -220,12 +259,19 @@ export interface SwitcherState {
   showToast: (text: string, tone?: 'info' | 'success' | 'warn' | 'error') => void;
   clearToast: () => void;
 
-  // Media Bin (AVP, PPT, PDF, Image, Slideshow)
+  // Media Bin (AVP, PPT, PDF, Image, Slideshow, Window Capture, Web URL)
   addMediaFiles: (paths: string[]) => MediaItem[];
   createImageSlideshow: (name: string, imagePaths: string[]) => MediaItem | null;
   addImagesToSlideshow: (mediaId: string, imagePaths: string[]) => void;
   reorderSlideshowSlide: (mediaId: string, fromIndex: number, toIndex: number) => void;
   removeSlideshowSlide: (mediaId: string, slideIndex: number) => void;
+  addWindowCaptureMedia: (params: {
+    name: string;
+    sourceId: string;
+    windowTitle: string;
+    crop?: WindowCropConfig;
+  }) => MediaItem;
+  addWebUrlMedia: (params: { name: string; url: string }) => MediaItem;
   updateMediaItem: (id: string, patch: Partial<MediaItem>) => void;
   removeMediaItem: (id: string) => void;
 
@@ -257,7 +303,7 @@ export interface SwitcherState {
   } | null;
   refreshActiveProgramLayer: () => OutputStateSnapshot;
 
-  // Phase 2.1: Overlays & Standby Actions
+  // Overlays & Standby
   setStandbyConfig: (partial: Partial<StandbyConfig>) => OutputStateSnapshot;
   toggleStandby: () => OutputStateSnapshot;
   setLogoOverlay: (partial: Partial<LogoOverlayConfig>) => OutputStateSnapshot;
@@ -269,7 +315,22 @@ export interface SwitcherState {
   toggleLowerThird: () => OutputStateSnapshot;
   hideLowerThird: () => OutputStateSnapshot;
 
-  // Phase 2.3: Independent BGM Audio Deck Actions
+  // Phase 3: Multiple Custom Image Overlays
+  addImageOverlay: (filePath: string, name?: string) => CustomImageOverlay;
+  updateImageOverlay: (id: string, patch: Partial<Omit<CustomImageOverlay, 'id'>>) => OutputStateSnapshot;
+  toggleImageOverlay: (id: string) => OutputStateSnapshot;
+  removeImageOverlay: (id: string) => OutputStateSnapshot;
+  reorderImageOverlay: (fromIndex: number, toIndex: number) => OutputStateSnapshot;
+
+  // Phase 3: Event Countdown Timer Overlay
+  setTimerConfig: (partial: Partial<TimerOverlayConfig>) => OutputStateSnapshot;
+  toggleTimerVisible: () => OutputStateSnapshot;
+  startTimer: () => OutputStateSnapshot;
+  pauseTimer: () => OutputStateSnapshot;
+  resetTimer: (durationSec?: number) => OutputStateSnapshot;
+  nudgeTimer: (deltaSec: number) => OutputStateSnapshot;
+
+  // Independent Audio / BGM Deck
   addAudioTracks: (paths: string[]) => AudioTrack[];
   updateAudioTrack: (trackId: string, patch: Partial<AudioTrack>) => void;
   removeAudioTrack: (trackId: string) => void;
@@ -293,6 +354,23 @@ const DEFAULT_OUTPUT_CONFIG: OutputConfig = {
   audioDeviceId: 'default',
   masterVolume: 1,
   masterMuted: false,
+};
+
+const DEFAULT_TIMER: TimerOverlayConfig = {
+  enabled: false,
+  running: false,
+  durationSec: 300, // 05:00 default
+  remainingSec: 300,
+  targetEndTimeMs: null,
+  label: 'PROGRAM STARTS IN',
+  style: 'pill',
+  accent: 'emerald',
+  xPercent: 84,
+  yPercent: 12,
+  scale: 1,
+  warningSec: 30,
+  criticalSec: 10,
+  timeUpText: "TIME'S UP!",
 };
 
 const DEFAULT_OVERLAYS: OverlayState = {
@@ -325,6 +403,8 @@ const DEFAULT_OVERLAYS: OverlayState = {
       },
     ],
   },
+  images: [],
+  timer: structuredClone(DEFAULT_TIMER),
 };
 
 const DEFAULT_BGM: BgmState = {
@@ -386,6 +466,21 @@ function reindexSlides(slides: SlideInfo[]): SlideInfo[] {
   return slides.map((s, idx) => ({ ...s, index: idx + 1 }));
 }
 
+function selectPreferredDisplayId(displays: DisplayInfo[], currentId: number | null): number | null {
+  if (displays.some((d) => d.id === currentId)) {
+    // If an external display just connected while we were stuck on primary, auto-promote to external!
+    const currentIsPrimary = displays.find((d) => d.id === currentId)?.isPrimary;
+    const external = displays.find((d) => !d.isPrimary);
+    if (currentIsPrimary && external && displays.length > 1) {
+      return external.id;
+    }
+    return currentId;
+  }
+  const preferred =
+    displays.find((d) => !d.isPrimary) ?? displays.find((d) => d.isPrimary) ?? displays[0] ?? null;
+  return preferred ? preferred.id : null;
+}
+
 export const useSwitcherStore = create<SwitcherState>((set, get) => ({
   showName: 'Untitled School Event',
   showFilePath: null,
@@ -413,6 +508,9 @@ export const useSwitcherStore = create<SwitcherState>((set, get) => ({
 
   inspectorTarget: 'preview',
   displays: [],
+  physicalMonitorCount: 1,
+  likelyDuplicateMode: false,
+
   outputConfig: { ...DEFAULT_OUTPUT_CONFIG },
   overlays: structuredClone(DEFAULT_OVERLAYS),
   bgm: structuredClone(DEFAULT_BGM),
@@ -431,17 +529,25 @@ export const useSwitcherStore = create<SwitcherState>((set, get) => ({
   setInspectorTarget: (inspectorTarget) => set({ inspectorTarget }),
 
   setDisplays: (displays) =>
-    set((state) => {
-      const hasCurrent = displays.some((d) => d.id === state.outputConfig.targetDisplayId);
-      const preferred =
-        displays.find((d) => !d.isPrimary) ?? displays.find((d) => d.isPrimary) ?? displays[0] ?? null;
-      return {
-        displays,
-        outputConfig: hasCurrent
-          ? state.outputConfig
-          : { ...state.outputConfig, targetDisplayId: preferred ? preferred.id : null },
-      };
-    }),
+    set((state) => ({
+      displays,
+      likelyDuplicateMode: state.physicalMonitorCount > displays.length && displays.length === 1,
+      outputConfig: {
+        ...state.outputConfig,
+        targetDisplayId: selectPreferredDisplayId(displays, state.outputConfig.targetDisplayId),
+      },
+    })),
+
+  setDisplayTopology: (topology) =>
+    set((state) => ({
+      displays: topology.displays,
+      physicalMonitorCount: topology.physicalMonitorCount,
+      likelyDuplicateMode: topology.likelyDuplicateMode,
+      outputConfig: {
+        ...state.outputConfig,
+        targetDisplayId: selectPreferredDisplayId(topology.displays, state.outputConfig.targetDisplayId),
+      },
+    })),
 
   setOutputConfig: (partial) =>
     set((state) => {
@@ -630,6 +736,36 @@ export const useSwitcherStore = create<SwitcherState>((set, get) => ({
     }));
   },
 
+  addWindowCaptureMedia: ({ name, sourceId, windowTitle, crop }) => {
+    const item: MediaItem = {
+      id: makeId('win'),
+      name: name.trim() || windowTitle || 'Live Window',
+      filePath: `window://${sourceId}`,
+      type: 'window-capture',
+      addedAt: Date.now(),
+      windowSourceId: sourceId,
+      windowTitle,
+      windowCrop: crop ?? { topPercent: 0, bottomPercent: 0, leftPercent: 0, rightPercent: 0 },
+    };
+    set((state) => ({ mediaBin: [...state.mediaBin, item] }));
+    return item;
+  },
+
+  addWebUrlMedia: ({ name, url }) => {
+    const normalized = normalizeWebUrl(url);
+    const item: MediaItem = {
+      id: makeId('web'),
+      name: name.trim() || normalized.replace(/^https?:\/\//i, ''),
+      filePath: normalized,
+      type: 'web-url',
+      addedAt: Date.now(),
+      webUrl: normalized,
+      webZoom: 1,
+    };
+    set((state) => ({ mediaBin: [...state.mediaBin, item] }));
+    return item;
+  },
+
   updateMediaItem: (id, patch) =>
     set((state) => ({
       mediaBin: state.mediaBin.map((m) => (m.id === id ? { ...m, ...patch } : m)),
@@ -648,7 +784,10 @@ export const useSwitcherStore = create<SwitcherState>((set, get) => ({
     const cue: CueItem = {
       id: makeId('cue'),
       kind: 'media',
-      label: media.name.replace(/\.[^.]+$/, ''),
+      label:
+        media.type === 'web-url' || media.type === 'window-capture'
+          ? media.name
+          : media.name.replace(/\.[^.]+$/, ''),
       mediaId: media.id,
       loop: false,
       autoPlay: true,
@@ -761,7 +900,6 @@ export const useSwitcherStore = create<SwitcherState>((set, get) => ({
       livePpt: state.livePpt,
     });
 
-    // Preserve lastSlideIndex for outgoing & incoming slide decks (PPT, PDF, Image Slideshow)
     const updatedMediaBin = state.mediaBin.map((m) => {
       if (m.id === state.program.mediaId && isSlideDeckType(m.type)) {
         return { ...m, lastSlideIndex: state.program.slideIndex };
@@ -790,7 +928,6 @@ export const useSwitcherStore = create<SwitcherState>((set, get) => ({
       mediaBin: updatedMediaBin,
       preview: nextPreview,
       inspectorTarget: 'program',
-      // Taking a new source automatically lifts FTB and live Standby curtain
       overlays: state.overlays.standby.enabled
         ? { ...state.overlays, standby: { ...state.overlays.standby, enabled: false } }
         : state.overlays,
@@ -902,7 +1039,7 @@ export const useSwitcherStore = create<SwitcherState>((set, get) => ({
     return makeSnapshot(get());
   },
 
-  // ---------- Phase 2.1: Overlays & Standby ----------
+  // ---------- Overlays & Standby ----------
 
   setStandbyConfig: (partial) => {
     set((state) => ({
@@ -916,18 +1053,13 @@ export const useSwitcherStore = create<SwitcherState>((set, get) => ({
 
   toggleStandby: () => {
     const current = get().overlays.standby;
-    if (!current.filePath) {
-      return makeSnapshot(get());
-    }
+    if (!current.filePath) return makeSnapshot(get());
     set((state) => ({
       overlays: {
         ...state.overlays,
         standby: { ...state.overlays.standby, enabled: !state.overlays.standby.enabled },
       },
-      // Turning Standby ON lifts FTB so audience sees Standby immediately
-      program: !state.overlays.standby.enabled
-        ? { ...state.program, ftb: false }
-        : state.program,
+      program: !state.overlays.standby.enabled ? { ...state.program, ftb: false } : state.program,
     }));
     return makeSnapshot(get());
   },
@@ -949,10 +1081,7 @@ export const useSwitcherStore = create<SwitcherState>((set, get) => ({
   },
 
   addLowerThirdPreset: (preset) => {
-    const created: LowerThirdPreset = {
-      ...preset,
-      id: makeId('l3'),
-    };
+    const created: LowerThirdPreset = { ...preset, id: makeId('l3') };
     set((state) => ({
       overlays: {
         ...state.overlays,
@@ -1014,8 +1143,7 @@ export const useSwitcherStore = create<SwitcherState>((set, get) => ({
 
   toggleLowerThird: () => {
     set((state) => {
-      const hasPreset = state.overlays.lowerThird.presets.length > 0;
-      if (!hasPreset) return state;
+      if (state.overlays.lowerThird.presets.length === 0) return state;
       return {
         overlays: {
           ...state.overlays,
@@ -1040,7 +1168,198 @@ export const useSwitcherStore = create<SwitcherState>((set, get) => ({
     return makeSnapshot(get());
   },
 
-  // ---------- Phase 2.3: Independent Audio / BGM Deck ----------
+  // ---------- Phase 3: Multiple Custom Image Overlays ----------
+
+  addImageOverlay: (filePath, name) => {
+    const item: CustomImageOverlay = {
+      id: makeId('imgov'),
+      name: (name || getFileBaseName(filePath)).replace(/\.[^.]+$/, ''),
+      filePath,
+      enabled: false,
+      xPercent: 50,
+      yPercent: 50,
+      widthPercent: 28,
+      opacity: 1,
+    };
+    set((state) => ({
+      overlays: {
+        ...state.overlays,
+        images: [...state.overlays.images, item],
+      },
+    }));
+    return item;
+  },
+
+  updateImageOverlay: (id, patch) => {
+    set((state) => ({
+      overlays: {
+        ...state.overlays,
+        images: state.overlays.images.map((img) => {
+          if (img.id !== id) return img;
+          const next = { ...img, ...patch };
+          return {
+            ...next,
+            xPercent: Math.max(0, Math.min(100, Math.round(next.xPercent))),
+            yPercent: Math.max(0, Math.min(100, Math.round(next.yPercent))),
+            widthPercent: Math.max(5, Math.min(100, Math.round(next.widthPercent))),
+            opacity: Math.max(0.1, Math.min(1, next.opacity)),
+          };
+        }),
+      },
+    }));
+    return makeSnapshot(get());
+  },
+
+  toggleImageOverlay: (id) => {
+    set((state) => ({
+      overlays: {
+        ...state.overlays,
+        images: state.overlays.images.map((img) =>
+          img.id === id ? { ...img, enabled: !img.enabled } : img
+        ),
+      },
+    }));
+    return makeSnapshot(get());
+  },
+
+  removeImageOverlay: (id) => {
+    set((state) => ({
+      overlays: {
+        ...state.overlays,
+        images: state.overlays.images.filter((img) => img.id !== id),
+      },
+    }));
+    return makeSnapshot(get());
+  },
+
+  reorderImageOverlay: (fromIndex, toIndex) => {
+    set((state) => {
+      const list = state.overlays.images;
+      if (
+        fromIndex === toIndex ||
+        fromIndex < 0 ||
+        toIndex < 0 ||
+        fromIndex >= list.length ||
+        toIndex >= list.length
+      ) {
+        return state;
+      }
+      const next = [...list];
+      const [moved] = next.splice(fromIndex, 1);
+      next.splice(toIndex, 0, moved);
+      return {
+        overlays: { ...state.overlays, images: next },
+      };
+    });
+    return makeSnapshot(get());
+  },
+
+  // ---------- Phase 3: Event Countdown Timer Overlay ----------
+
+  setTimerConfig: (partial) => {
+    set((state) => ({
+      overlays: {
+        ...state.overlays,
+        timer: {
+          ...state.overlays.timer,
+          ...partial,
+        },
+      },
+    }));
+    return makeSnapshot(get());
+  },
+
+  toggleTimerVisible: () => {
+    set((state) => ({
+      overlays: {
+        ...state.overlays,
+        timer: { ...state.overlays.timer, enabled: !state.overlays.timer.enabled },
+      },
+    }));
+    return makeSnapshot(get());
+  },
+
+  startTimer: () => {
+    set((state) => {
+      const t = state.overlays.timer;
+      if (t.running) return state;
+      const baseRem = t.remainingSec > 0 ? t.remainingSec : Math.max(1, t.durationSec);
+      return {
+        overlays: {
+          ...state.overlays,
+          timer: {
+            ...t,
+            running: true,
+            remainingSec: baseRem,
+            targetEndTimeMs: Date.now() + baseRem * 1000,
+          },
+        },
+      };
+    });
+    return makeSnapshot(get());
+  },
+
+  pauseTimer: () => {
+    set((state) => {
+      const t = state.overlays.timer;
+      if (!t.running) return state;
+      const rem = computeTimerRemainingSec(t);
+      return {
+        overlays: {
+          ...state.overlays,
+          timer: {
+            ...t,
+            running: false,
+            remainingSec: rem,
+            targetEndTimeMs: null,
+          },
+        },
+      };
+    });
+    return makeSnapshot(get());
+  },
+
+  resetTimer: (durationSec) => {
+    set((state) => {
+      const t = state.overlays.timer;
+      const nextDur = Math.max(5, Math.round(durationSec ?? t.durationSec));
+      return {
+        overlays: {
+          ...state.overlays,
+          timer: {
+            ...t,
+            running: false,
+            durationSec: nextDur,
+            remainingSec: nextDur,
+            targetEndTimeMs: null,
+          },
+        },
+      };
+    });
+    return makeSnapshot(get());
+  },
+
+  nudgeTimer: (deltaSec) => {
+    set((state) => {
+      const t = state.overlays.timer;
+      const currentRem = computeTimerRemainingSec(t);
+      const nextRem = Math.max(0, currentRem + deltaSec);
+      return {
+        overlays: {
+          ...state.overlays,
+          timer: {
+            ...t,
+            durationSec: Math.max(t.durationSec, nextRem),
+            remainingSec: nextRem,
+            targetEndTimeMs: t.running ? Date.now() + nextRem * 1000 : null,
+          },
+        },
+      };
+    });
+    return makeSnapshot(get());
+  },
+
+  // ---------- Independent Audio / BGM Deck ----------
 
   addAudioTracks: (paths) => {
     const existing = get().bgm.tracks;
@@ -1110,8 +1429,14 @@ export const useSwitcherStore = create<SwitcherState>((set, get) => ({
     const state = get();
     const { isLive: _ignored, ...persistedOutput } = state.outputConfig;
     const { playing: _bgmPlaying, ...persistedBgm } = state.bgm;
+    const persistedTimer: TimerOverlayConfig = {
+      ...state.overlays.timer,
+      running: false,
+      remainingSec: computeTimerRemainingSec(state.overlays.timer),
+      targetEndTimeMs: null,
+    };
     return {
-      version: 2,
+      version: 3,
       name: state.showName,
       savedAt: new Date().toISOString(),
       mediaBin: state.mediaBin.map((m) => ({
@@ -1132,35 +1457,61 @@ export const useSwitcherStore = create<SwitcherState>((set, get) => ({
       autoPlayOnTake: state.autoPlayOnTake,
       autoAdvancePreview: state.autoAdvancePreview,
       directLiveSlideNav: state.directLiveSlideNav,
-      overlays: state.overlays,
+      overlays: {
+        ...state.overlays,
+        timer: persistedTimer,
+      },
       bgm: persistedBgm,
     };
   },
 
   loadShowFileData: (data, filePath) => {
-    set((state) => ({
-      showName: data.name || 'Loaded Show',
-      showFilePath: filePath,
-      mediaBin: data.mediaBin ?? [],
-      rundown: data.rundown ?? [],
-      outputConfig: {
-        ...state.outputConfig,
-        ...data.outputConfig,
-        isLive: state.outputConfig.isLive,
-      },
-      overlays: data.overlays ? structuredClone(data.overlays) : structuredClone(DEFAULT_OVERLAYS),
-      bgm: data.bgm
-        ? { ...structuredClone(DEFAULT_BGM), ...structuredClone(data.bgm), playing: false }
-        : structuredClone(DEFAULT_BGM),
-      program: {
-        ...state.program,
-        transitionDurationMs: data.transitionDurationMs ?? 500,
-      },
-      autoPlayOnTake: data.autoPlayOnTake ?? true,
-      autoAdvancePreview: data.autoAdvancePreview ?? true,
-      directLiveSlideNav: data.directLiveSlideNav ?? true,
-      preview: { mediaId: null, cueId: null, slideIndex: 1 },
-    }));
+    set((state) => {
+      const loadedOverlays: OverlayState = {
+        standby: data.overlays?.standby
+          ? structuredClone(data.overlays.standby)
+          : structuredClone(DEFAULT_OVERLAYS.standby),
+        logo: data.overlays?.logo
+          ? structuredClone(data.overlays.logo)
+          : structuredClone(DEFAULT_OVERLAYS.logo),
+        lowerThird: data.overlays?.lowerThird
+          ? structuredClone(data.overlays.lowerThird)
+          : structuredClone(DEFAULT_OVERLAYS.lowerThird),
+        images: Array.isArray(data.overlays?.images) ? structuredClone(data.overlays.images) : [],
+        timer: data.overlays?.timer
+          ? {
+              ...structuredClone(DEFAULT_TIMER),
+              ...structuredClone(data.overlays.timer),
+              running: false,
+              targetEndTimeMs: null,
+            }
+          : structuredClone(DEFAULT_TIMER),
+      };
+
+      return {
+        showName: data.name || 'Loaded Show',
+        showFilePath: filePath,
+        mediaBin: data.mediaBin ?? [],
+        rundown: data.rundown ?? [],
+        outputConfig: {
+          ...state.outputConfig,
+          ...data.outputConfig,
+          isLive: state.outputConfig.isLive,
+        },
+        overlays: loadedOverlays,
+        bgm: data.bgm
+          ? { ...structuredClone(DEFAULT_BGM), ...structuredClone(data.bgm), playing: false }
+          : structuredClone(DEFAULT_BGM),
+        program: {
+          ...state.program,
+          transitionDurationMs: data.transitionDurationMs ?? 500,
+        },
+        autoPlayOnTake: data.autoPlayOnTake ?? true,
+        autoAdvancePreview: data.autoAdvancePreview ?? true,
+        directLiveSlideNav: data.directLiveSlideNav ?? true,
+        preview: { mediaId: null, cueId: null, slideIndex: 1 },
+      };
+    });
   },
 
   resetShow: () =>

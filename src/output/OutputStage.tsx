@@ -54,6 +54,23 @@ const INITIAL_SNAPSHOT: OutputStateSnapshot = {
       activePresetId: null,
       presets: [],
     },
+    images: [],
+    timer: {
+      enabled: false,
+      running: false,
+      durationSec: 300,
+      remainingSec: 300,
+      targetEndTimeMs: null,
+      label: 'PROGRAM STARTS IN',
+      style: 'pill',
+      accent: 'emerald',
+      xPercent: 84,
+      yPercent: 12,
+      scale: 1,
+      warningSec: 30,
+      criticalSec: 10,
+      timeUpText: "TIME'S UP!",
+    },
   },
   bgm: {
     tracks: [],
@@ -128,6 +145,11 @@ export const OutputStage: React.FC = () => {
         }
         case 'BGM_COMMAND': {
           bgmControlRef.current?.handleCommand(cmd.payload);
+          break;
+        }
+        case 'WEB_NAV': {
+          const ref = activeLayerRef.current === 'A' ? layerAControlRef : layerBControlRef;
+          ref.current?.webNav(cmd.payload);
           break;
         }
       }

@@ -1,15 +1,17 @@
 import React, { useEffect, useState } from 'react';
 import {
+  AlertTriangle,
+  AppWindow,
   FolderOpen,
   Grid,
   Monitor,
   MonitorPlay,
   PlusSquare,
+  RefreshCw,
   Save,
   SlidersHorizontal,
   Square,
   Volume2,
-  AppWindow,
 } from 'lucide-react';
 import { useSwitcherStore } from '../store/useSwitcherStore';
 
@@ -19,6 +21,8 @@ interface TopBarProps {
   onSaveShow: () => void;
   onToggleOutput: (windowed: boolean) => void;
   onOpenLedMapping: () => void;
+  onRefreshDisplays: () => void;
+  onExtendDisplays: () => void;
   onSyncOutput: () => void;
 }
 
@@ -28,11 +32,14 @@ export const TopBar: React.FC<TopBarProps> = ({
   onSaveShow,
   onToggleOutput,
   onOpenLedMapping,
+  onRefreshDisplays,
+  onExtendDisplays,
   onSyncOutput,
 }) => {
   const showName = useSwitcherStore((s) => s.showName);
   const setShowName = useSwitcherStore((s) => s.setShowName);
   const displays = useSwitcherStore((s) => s.displays);
+  const likelyDuplicateMode = useSwitcherStore((s) => s.likelyDuplicateMode);
   const outputConfig = useSwitcherStore((s) => s.outputConfig);
   const setOutputConfig = useSwitcherStore((s) => s.setOutputConfig);
 
@@ -143,8 +150,8 @@ export const TopBar: React.FC<TopBarProps> = ({
           </select>
         </div>
 
-        {/* Display Selector */}
-        <div className="flex items-center gap-1.5 rounded border border-zinc-800 bg-zinc-950 px-2 py-1">
+        {/* Display Selector + Refresh + Duplicate-Mode Extend Helper */}
+        <div className="flex items-center gap-1 rounded border border-zinc-800 bg-zinc-950 px-2 py-1">
           <Monitor className="h-3.5 w-3.5 text-zinc-400" />
           <select
             value={outputConfig.targetDisplayId ?? ''}
@@ -152,7 +159,7 @@ export const TopBar: React.FC<TopBarProps> = ({
               const id = Number(e.target.value);
               setOutputConfig({ targetDisplayId: Number.isFinite(id) ? id : null });
             }}
-            className="max-w-56 bg-transparent text-xs text-zinc-200 focus:outline-none"
+            className="max-w-52 bg-transparent text-xs text-zinc-200 focus:outline-none"
             title="Target Output Display (LED Wall / TV)"
           >
             {displays.map((d) => (
@@ -161,7 +168,25 @@ export const TopBar: React.FC<TopBarProps> = ({
               </option>
             ))}
           </select>
+          <button
+            onClick={onRefreshDisplays}
+            className="rounded p-0.5 text-zinc-400 hover:bg-zinc-800 hover:text-white"
+            title="Refresh Connected Displays"
+          >
+            <RefreshCw className="h-3 w-3" />
+          </button>
         </div>
+
+        {likelyDuplicateMode && (
+          <button
+            onClick={onExtendDisplays}
+            className="flex items-center gap-1 rounded border border-amber-500/70 bg-amber-500/20 px-2 py-1.5 text-[11px] font-bold text-amber-200 hover:bg-amber-500/30 animate-pulse"
+            title="2nd HDMI display detected in Windows Duplicate mode — click to switch to Extend Displays"
+          >
+            <AlertTriangle className="h-3.5 w-3.5 text-amber-400" />
+            <span>Extend</span>
+          </button>
+        )}
 
         {/* LED Mapping Button */}
         <button
