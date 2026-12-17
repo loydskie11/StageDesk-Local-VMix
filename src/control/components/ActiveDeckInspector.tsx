@@ -144,50 +144,60 @@ export const ActiveDeckInspector: React.FC<ActiveDeckInspectorProps> = ({
   };
 
   return (
-    <div className="flex h-full flex-col overflow-hidden rounded-lg border border-zinc-800 bg-zinc-900/80">
-      {/* Header with 4 Broadcast Tabs */}
-      <div className="flex items-center justify-between gap-2 border-b border-zinc-800 px-3 py-2">
-        <div className="flex items-center gap-1 rounded-md border border-zinc-800 bg-zinc-950 p-0.5 text-[11px]">
+    <div className="flex h-full flex-col overflow-hidden rounded-lg border border-white/[0.08] bg-[#111317]">
+      {/* Clean Monochrome Segmented Tabs Header */}
+      <div className="flex h-10 shrink-0 items-center justify-between gap-2 border-b border-white/[0.06] bg-[#13161b] px-3">
+        <div className="flex items-center gap-0.5 rounded-md border border-white/[0.07] bg-[#0a0b0d] p-0.5 text-[11px]">
           <button
             onClick={() => setInspectorTarget('program')}
-            className={`rounded px-2.5 py-1 font-bold transition ${
-              inspectorTarget === 'program' ? 'bg-red-600 text-white' : 'text-zinc-400 hover:text-zinc-200'
+            className={`flex items-center gap-1.5 whitespace-nowrap rounded px-2.5 py-1 font-medium transition ${
+              inspectorTarget === 'program'
+                ? 'bg-white/[0.12] text-white'
+                : 'text-zinc-400 hover:text-zinc-200'
             }`}
           >
-            PROGRAM
+            <span className="h-1.5 w-1.5 rounded-full bg-red-500" />
+            <span>Program</span>
           </button>
           <button
             onClick={() => setInspectorTarget('preview')}
-            className={`rounded px-2.5 py-1 font-bold transition ${
-              inspectorTarget === 'preview' ? 'bg-emerald-600 text-white' : 'text-zinc-400 hover:text-zinc-200'
+            className={`flex items-center gap-1.5 whitespace-nowrap rounded px-2.5 py-1 font-medium transition ${
+              inspectorTarget === 'preview'
+                ? 'bg-white/[0.12] text-white'
+                : 'text-zinc-400 hover:text-zinc-200'
             }`}
           >
-            PREVIEW
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+            <span>Preview</span>
           </button>
           <button
             onClick={() => setInspectorTarget('overlays')}
-            className={`flex items-center gap-1.5 rounded px-2.5 py-1 font-bold transition ${
-              inspectorTarget === 'overlays' ? 'bg-amber-600 text-white' : 'text-zinc-400 hover:text-zinc-200'
+            className={`flex items-center gap-1.5 whitespace-nowrap rounded px-2.5 py-1 font-medium transition ${
+              inspectorTarget === 'overlays'
+                ? 'bg-white/[0.12] text-white'
+                : 'text-zinc-400 hover:text-zinc-200'
             }`}
           >
-            <Layers className="h-3 w-3" />
-            <span>OVERLAYS</span>
-            {anyOverlayActive && <span className="h-1.5 w-1.5 rounded-full bg-amber-300 animate-pulse" />}
+            <Layers className="h-3 w-3 text-zinc-400" />
+            <span>Overlays</span>
+            {anyOverlayActive && <span className="h-1.5 w-1.5 rounded-full bg-red-500" />}
           </button>
           <button
             onClick={() => setInspectorTarget('bgm')}
-            className={`flex items-center gap-1.5 rounded px-2.5 py-1 font-bold transition ${
-              inspectorTarget === 'bgm' ? 'bg-sky-600 text-white' : 'text-zinc-400 hover:text-zinc-200'
+            className={`flex items-center gap-1.5 whitespace-nowrap rounded px-2.5 py-1 font-medium transition ${
+              inspectorTarget === 'bgm'
+                ? 'bg-white/[0.12] text-white'
+                : 'text-zinc-400 hover:text-zinc-200'
             }`}
           >
-            <Music className="h-3 w-3" />
+            <Music className="h-3 w-3 text-zinc-400" />
             <span>BGM</span>
-            {bgmTelemetry.playing && <span className="h-1.5 w-1.5 rounded-full bg-emerald-300 animate-pulse" />}
+            {bgmTelemetry.playing && <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />}
           </button>
         </div>
 
         {media && (
-          <span className="truncate max-w-52 text-xs text-zinc-400" title={media.filePath}>
+          <span className="truncate max-w-48 text-[11px] text-zinc-500" title={media.filePath}>
             {cue?.label ?? media.name}
           </span>
         )}
@@ -216,13 +226,12 @@ export const ActiveDeckInspector: React.FC<ActiveDeckInspectorProps> = ({
       {/* EMPTY STATE FOR PROGRAM/PREVIEW */}
       {!isOverlayTab && !isBgmTab && !media && (
         <div className="flex flex-1 flex-col items-center justify-center p-6 text-center text-zinc-500">
-          <Layers className="h-8 w-8 opacity-30 mb-2" />
+          <Layers className="h-7 w-7 opacity-25 mb-2" />
           <p className="text-xs font-medium text-zinc-400">
-            No {isLiveTarget ? 'Program' : 'Preview'} media selected
+            No {isLiveTarget ? 'Program' : 'Preview'} source active
           </p>
-          <p className="mt-1 text-[11px] max-w-xs">
-            Select a PPT, PDF, Image Slideshow, Poster, or AVP — or switch to <strong>OVERLAYS</strong> for
-            Standby/Logos/Lower-Thirds and <strong>BGM</strong> for background music.
+          <p className="mt-1 text-[11px] max-w-xs text-zinc-500">
+            Select an item from the Rundown or Media Bin, or open Overlays / BGM above.
           </p>
         </div>
       )}
@@ -230,65 +239,62 @@ export const ActiveDeckInspector: React.FC<ActiveDeckInspectorProps> = ({
       {/* MULTI-SLIDE DECK INSPECTOR (PPT, PDF, OR IMAGE SLIDESHOW) */}
       {media && isSlideDeckType(media.type) && (
         <div className="flex flex-1 flex-col overflow-hidden">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 bg-zinc-950/70 px-3 py-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] bg-[#0e1014] px-3 py-2">
             {/* Left Mode / Action Controls */}
             <div className="flex items-center gap-1.5">
               {media.type === 'ppt' && (
                 <>
-                  <button
-                    onClick={() => {
-                      updateMediaItem(media.id, { pptMode: 'slides' });
-                      if (isLiveTarget) {
-                        refreshActiveProgramLayer();
-                        onSyncOutput();
-                      }
-                    }}
-                    className={`rounded border px-2 py-1 text-[11px] font-semibold transition ${
-                      media.pptMode !== 'live'
-                        ? 'border-emerald-500/60 bg-emerald-500/20 text-emerald-200'
-                        : 'border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-zinc-200'
-                    }`}
-                  >
-                    Exported Slides
-                  </button>
-
-                  <button
-                    onClick={() => {
-                      updateMediaItem(media.id, { pptMode: 'live' });
-                      if (!isThisDeckLiveAnimated) {
-                        onStartLivePpt(media.id);
-                      } else if (isLiveTarget) {
-                        refreshActiveProgramLayer();
-                        onSyncOutput();
-                      }
-                    }}
-                    className={`flex items-center gap-1 rounded border px-2 py-1 text-[11px] font-semibold transition ${
-                      media.pptMode === 'live'
-                        ? 'border-amber-500/60 bg-amber-500/20 text-amber-200'
-                        : 'border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-zinc-200'
-                    }`}
-                    title="Run real PowerPoint animations, Morph transitions & embedded slide videos"
-                  >
-                    <Sparkles className="h-3 w-3" />
-                    <span>Live Animated</span>
-                  </button>
+                  <div className="flex rounded-md border border-white/[0.07] bg-[#0a0b0d] p-0.5 text-[11px]">
+                    <button
+                      onClick={() => {
+                        updateMediaItem(media.id, { pptMode: 'slides' });
+                        if (isLiveTarget) {
+                          refreshActiveProgramLayer();
+                          onSyncOutput();
+                        }
+                      }}
+                      className={`whitespace-nowrap rounded px-2 py-0.5 font-medium transition ${
+                        media.pptMode !== 'live' ? 'bg-white/[0.12] text-white' : 'text-zinc-400 hover:text-zinc-200'
+                      }`}
+                    >
+                      Slides
+                    </button>
+                    <button
+                      onClick={() => {
+                        updateMediaItem(media.id, { pptMode: 'live' });
+                        if (!isThisDeckLiveAnimated) {
+                          onStartLivePpt(media.id);
+                        } else if (isLiveTarget) {
+                          refreshActiveProgramLayer();
+                          onSyncOutput();
+                        }
+                      }}
+                      className={`flex items-center gap-1 whitespace-nowrap rounded px-2 py-0.5 font-medium transition ${
+                        media.pptMode === 'live' ? 'bg-white/[0.12] text-white' : 'text-zinc-400 hover:text-zinc-200'
+                      }`}
+                      title="Run real PowerPoint animations, Morph transitions & embedded slide videos"
+                    >
+                      <Sparkles className="h-3 w-3" />
+                      <span>Live PPT</span>
+                    </button>
+                  </div>
 
                   {isThisDeckLiveAnimated ? (
                     <button
                       onClick={onStopLivePpt}
-                      className="flex items-center gap-1 rounded bg-red-600/80 px-2 py-1 text-[11px] font-semibold text-white hover:bg-red-500"
+                      className="flex items-center gap-1 whitespace-nowrap rounded-md border border-red-500/40 bg-red-950/40 px-2 py-1 text-[11px] font-medium text-red-200 hover:bg-red-900/50"
                     >
                       <Square className="h-2.5 w-2.5 fill-current" />
-                      <span>Stop Live</span>
+                      <span>Stop</span>
                     </button>
                   ) : (
                     media.pptMode === 'live' && (
                       <button
                         onClick={() => onStartLivePpt(media.id)}
-                        className="flex items-center gap-1 rounded bg-amber-600 px-2 py-1 text-[11px] font-semibold text-white hover:bg-amber-500"
+                        className="flex items-center gap-1 whitespace-nowrap rounded-md bg-zinc-100 px-2 py-1 text-[11px] font-semibold text-zinc-950 hover:bg-white"
                       >
                         <Play className="h-2.5 w-2.5 fill-current" />
-                        <span>Launch Live</span>
+                        <span>Launch</span>
                       </button>
                     )
                   )}
@@ -296,7 +302,7 @@ export const ActiveDeckInspector: React.FC<ActiveDeckInspectorProps> = ({
                   <button
                     onClick={() => onReExportPpt(media.id)}
                     disabled={media.exportStatus === 'exporting'}
-                    className="rounded border border-zinc-800 bg-zinc-900 p-1 text-zinc-400 hover:text-white disabled:opacity-40"
+                    className="rounded-md border border-white/[0.07] bg-[#181b21] p-1 text-zinc-400 hover:text-white disabled:opacity-40"
                     title="Re-export slides via PowerPoint"
                   >
                     <RefreshCw className={`h-3.5 w-3.5 ${media.exportStatus === 'exporting' ? 'animate-spin' : ''}`} />
@@ -306,14 +312,14 @@ export const ActiveDeckInspector: React.FC<ActiveDeckInspectorProps> = ({
 
               {media.type === 'pdf' && (
                 <>
-                  <span className="flex items-center gap-1.5 rounded border border-rose-500/40 bg-rose-500/15 px-2 py-1 text-[11px] font-semibold text-rose-200">
-                    <FileText className="h-3.5 w-3.5" />
-                    <span>Canva / PDF Deck</span>
+                  <span className="flex items-center gap-1.5 rounded-md border border-white/[0.07] bg-[#181b21] px-2 py-1 text-[11px] font-medium text-zinc-300">
+                    <FileText className="h-3.5 w-3.5 text-zinc-400" />
+                    <span>PDF Deck</span>
                   </span>
                   <button
                     onClick={() => onReRenderPdf(media.id)}
                     disabled={media.exportStatus === 'exporting'}
-                    className="rounded border border-zinc-800 bg-zinc-900 p-1 text-zinc-400 hover:text-white disabled:opacity-40"
+                    className="rounded-md border border-white/[0.07] bg-[#181b21] p-1 text-zinc-400 hover:text-white disabled:opacity-40"
                     title="Re-render PDF pages"
                   >
                     <RefreshCw className={`h-3.5 w-3.5 ${media.exportStatus === 'exporting' ? 'animate-spin' : ''}`} />
@@ -323,16 +329,16 @@ export const ActiveDeckInspector: React.FC<ActiveDeckInspectorProps> = ({
 
               {media.type === 'slideshow' && (
                 <>
-                  <span className="flex items-center gap-1.5 rounded border border-violet-500/40 bg-violet-500/15 px-2 py-1 text-[11px] font-semibold text-violet-200">
-                    <Images className="h-3.5 w-3.5" />
-                    <span>Image Slideshow</span>
+                  <span className="flex items-center gap-1.5 rounded-md border border-white/[0.07] bg-[#181b21] px-2 py-1 text-[11px] font-medium text-zinc-300">
+                    <Images className="h-3.5 w-3.5 text-zinc-400" />
+                    <span>Image Deck</span>
                   </span>
                   <button
                     onClick={() => onAddSlideshowImages(media.id)}
-                    className="flex items-center gap-1 rounded border border-zinc-700 bg-zinc-800 px-2 py-1 text-[11px] font-semibold text-zinc-200 hover:bg-zinc-700"
+                    className="flex items-center gap-1 whitespace-nowrap rounded-md border border-white/[0.08] bg-[#191c22] px-2 py-1 text-[11px] font-medium text-zinc-200 hover:bg-[#22262e]"
                   >
                     <Plus className="h-3 w-3" />
-                    <span>Add Images</span>
+                    <span>Add</span>
                   </button>
                 </>
               )}
@@ -341,7 +347,7 @@ export const ActiveDeckInspector: React.FC<ActiveDeckInspectorProps> = ({
             {/* Right: Per-Deck Scaling Pills + Slide Step Controls */}
             <div className="flex flex-wrap items-center gap-2">
               <div
-                className="flex items-center gap-0.5 rounded border border-zinc-800 bg-zinc-900 p-0.5 text-[10px]"
+                className="flex items-center gap-0.5 rounded-md border border-white/[0.07] bg-[#0a0b0d] p-0.5 text-[10px]"
                 title="Change display fit for this presentation only (updates live)"
               >
                 {(
@@ -355,10 +361,10 @@ export const ActiveDeckInspector: React.FC<ActiveDeckInspectorProps> = ({
                   <button
                     key={opt.label}
                     onClick={() => setDeckScaleMode(opt.value)}
-                    className={`rounded px-1.5 py-0.5 font-semibold transition ${
+                    className={`rounded px-1.5 py-0.5 font-medium transition ${
                       currentScaleOverride === opt.value
-                        ? 'bg-emerald-600 text-white'
-                        : 'text-zinc-400 hover:text-zinc-200'
+                        ? 'bg-white/[0.14] text-white'
+                        : 'text-zinc-500 hover:text-zinc-300'
                     }`}
                   >
                     {opt.label}
@@ -366,58 +372,51 @@ export const ActiveDeckInspector: React.FC<ActiveDeckInspectorProps> = ({
                 ))}
               </div>
 
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-1">
                 <button
                   onClick={() => onSlideStep(-1, deckTarget)}
-                  className="flex items-center gap-1 rounded bg-zinc-800 px-3 py-1.5 text-xs font-bold text-white hover:bg-zinc-700 active:scale-95"
+                  className="flex h-7 items-center gap-0.5 whitespace-nowrap rounded-md border border-white/[0.08] bg-[#191c22] px-2.5 text-xs font-medium text-zinc-200 hover:bg-[#242832] active:scale-95 transition"
                 >
-                  <ChevronLeft className="h-4 w-4" />
-                  <span>{media.type === 'ppt' && media.pptMode === 'live' ? 'PREV STEP' : 'PREV'}</span>
+                  <ChevronLeft className="h-3.5 w-3.5" />
+                  <span>Prev</span>
                 </button>
-                <span className="min-w-16 text-center font-mono text-xs font-bold text-zinc-200">
-                  {activeSlideIndex} / {media.slideCount || media.slides?.length || 0}
+                <span className="min-w-14 text-center font-mono text-xs text-zinc-300 tabular-nums">
+                  {activeSlideIndex}/{media.slideCount || media.slides?.length || 0}
                 </span>
                 <button
                   onClick={() => onSlideStep(1, deckTarget)}
-                  className={`flex items-center gap-1 rounded px-3 py-1.5 text-xs font-bold text-white active:scale-95 ${
-                    isLiveTarget ? 'bg-red-600 hover:bg-red-500' : 'bg-emerald-600 hover:bg-emerald-500'
-                  }`}
+                  className="flex h-7 items-center gap-0.5 whitespace-nowrap rounded-md bg-zinc-100 px-2.5 text-xs font-semibold text-zinc-950 hover:bg-white active:scale-95 transition"
                 >
-                  <span>{media.type === 'ppt' && media.pptMode === 'live' ? 'NEXT STEP' : 'NEXT'}</span>
-                  <ChevronRight className="h-4 w-4" />
+                  <span>Next</span>
+                  <ChevronRight className="h-3.5 w-3.5" />
                 </button>
               </div>
             </div>
           </div>
 
-          {/* Live Mode Status Notice */}
           {media.type === 'ppt' && media.pptMode === 'live' && (
-            <div className="flex items-center justify-between border-b border-amber-500/20 bg-amber-950/30 px-3 py-1.5 text-[11px] text-amber-200">
-              <span>
-                {isThisDeckLiveAnimated
-                  ? 'Live PowerPoint active — NEXT STEP triggers animations, builds, and slide transitions.'
-                  : livePpt.error || 'Click "Launch Live" to open PowerPoint in windowed capture mode.'}
-              </span>
+            <div className="border-b border-white/[0.06] bg-[#0a0b0d] px-3 py-1.5 text-[11px] text-zinc-400">
+              {isThisDeckLiveAnimated
+                ? 'Live PowerPoint connected — Next triggers animations, builds, and slide transitions.'
+                : livePpt.error || 'Click Launch to open PowerPoint in windowed capture mode.'}
             </div>
           )}
 
           {/* Slide / Page Thumbnail Grid */}
           <div className="flex-1 overflow-y-auto p-3">
             {media.exportStatus === 'exporting' && (
-              <div className="flex h-full flex-col items-center justify-center gap-2 text-zinc-300">
+              <div className="flex h-full flex-col items-center justify-center gap-2 text-zinc-400">
                 {media.type === 'pdf' ? (
-                  <FileText className="h-8 w-8 text-rose-400 animate-pulse" />
+                  <FileText className="h-7 w-7 text-zinc-400" />
                 ) : (
-                  <Presentation className="h-8 w-8 text-amber-400 animate-pulse" />
+                  <Presentation className="h-7 w-7 text-zinc-400" />
                 )}
-                <div className="text-xs font-semibold">
-                  {media.type === 'pdf'
-                    ? `Rendering PDF pages (${media.exportProgress?.current ?? 0}/${media.exportProgress?.total ?? '?'})...`
-                    : `Rendering slides with Microsoft PowerPoint (${media.exportProgress?.current ?? 0}/${media.exportProgress?.total ?? '?'})...`}
+                <div className="text-xs font-medium text-zinc-300">
+                  Rendering ({media.exportProgress?.current ?? 0}/{media.exportProgress?.total ?? '?'})...
                 </div>
-                <div className="h-2 w-56 overflow-hidden rounded-full bg-zinc-800">
+                <div className="h-1.5 w-48 overflow-hidden rounded-full bg-white/[0.08]">
                   <div
-                    className="h-full bg-emerald-500 transition-all"
+                    className="h-full bg-zinc-200 transition-all"
                     style={{
                       width: `${
                         media.exportProgress?.total
@@ -431,15 +430,15 @@ export const ActiveDeckInspector: React.FC<ActiveDeckInspectorProps> = ({
             )}
 
             {media.exportStatus === 'error' && (
-              <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-red-500/40 bg-red-950/30 p-4 text-center">
-                <AlertTriangle className="h-6 w-6 text-red-400" />
+              <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-red-500/30 bg-red-950/20 p-4 text-center">
+                <AlertTriangle className="h-5 w-5 text-red-400" />
                 <div className="text-xs font-semibold text-red-200">
                   {media.type === 'pdf' ? 'PDF Render Failed' : 'PowerPoint Export Failed'}
                 </div>
-                <div className="text-[11px] text-red-300/90 max-w-md">{media.exportError}</div>
+                <div className="text-[11px] text-red-300/80 max-w-md">{media.exportError}</div>
                 <button
                   onClick={() => (media.type === 'pdf' ? onReRenderPdf(media.id) : onReExportPpt(media.id))}
-                  className="mt-1 rounded bg-red-600 px-3 py-1 text-xs font-semibold text-white hover:bg-red-500"
+                  className="mt-1 rounded-md bg-zinc-100 px-3 py-1 text-xs font-semibold text-zinc-950 hover:bg-white"
                 >
                   Retry
                 </button>
@@ -447,20 +446,20 @@ export const ActiveDeckInspector: React.FC<ActiveDeckInspectorProps> = ({
             )}
 
             {media.slides && media.slides.length > 0 && (
-              <div className="grid grid-cols-3 xl:grid-cols-4 gap-2.5">
+              <div className="grid grid-cols-3 xl:grid-cols-4 gap-2">
                 {media.slides.map((slide, idx) => {
                   const isActive = slide.index === activeSlideIndex;
                   const borderClass = isActive
                     ? isLiveTarget
-                      ? 'border-red-500 ring-2 ring-red-500/50'
-                      : 'border-emerald-500 ring-2 ring-emerald-500/50'
-                    : 'border-zinc-800 hover:border-zinc-600';
+                      ? 'border-red-500/80 ring-1 ring-red-500/40'
+                      : 'border-emerald-500/80 ring-1 ring-emerald-500/40'
+                    : 'border-white/[0.07] hover:border-white/25';
 
                   return (
                     <div
                       key={`${slide.index}-${slide.imagePath}`}
                       onClick={() => onSlideGoto(slide.index, deckTarget)}
-                      className={`group relative flex flex-col overflow-hidden rounded-md border bg-zinc-950 text-left transition cursor-pointer ${borderClass}`}
+                      className={`group relative flex flex-col overflow-hidden rounded-md border bg-[#0a0b0d] text-left transition cursor-pointer ${borderClass}`}
                     >
                       <div className="relative aspect-video w-full bg-black overflow-hidden">
                         <img
@@ -471,12 +470,12 @@ export const ActiveDeckInspector: React.FC<ActiveDeckInspectorProps> = ({
                           className="h-full w-full object-contain"
                         />
                         <span
-                          className={`absolute left-1 top-1 rounded px-1.5 py-0.5 font-mono text-[10px] font-bold ${
+                          className={`absolute left-1 top-1 rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
                             isActive
                               ? isLiveTarget
                                 ? 'bg-red-600 text-white'
-                                : 'bg-emerald-500 text-zinc-950'
-                              : 'bg-black/75 text-zinc-200'
+                                : 'bg-emerald-600 text-white'
+                              : 'bg-black/80 text-zinc-300'
                           }`}
                         >
                           {slide.index}
@@ -526,56 +525,55 @@ export const ActiveDeckInspector: React.FC<ActiveDeckInspectorProps> = ({
           </div>
 
           {activeSlideObj?.notes && (
-            <div className="max-h-20 shrink-0 overflow-y-auto border-t border-zinc-800 bg-zinc-950 px-3 py-2 text-[11px] text-zinc-300">
-              <span className="mr-1.5 font-bold text-amber-400 uppercase">Notes:</span>
+            <div className="max-h-20 shrink-0 overflow-y-auto border-t border-white/[0.06] bg-[#0a0b0d] px-3 py-2 text-[11px] text-zinc-400">
+              <span className="mr-1.5 font-semibold text-zinc-200 uppercase">Notes:</span>
               {activeSlideObj.notes}
             </div>
           )}
         </div>
       )}
 
-      {/* LIVE WINDOW CAPTURE INSPECTOR (GOOGLE CHROME / APPS) */}
+      {/* LIVE WINDOW CAPTURE INSPECTOR */}
       {media?.type === 'window-capture' && (
-        <div className="flex flex-1 flex-col gap-3 overflow-y-auto p-4">
-          <div className="flex items-center justify-between gap-3 rounded-lg border border-cyan-500/30 bg-zinc-950 p-3">
+        <div className="flex flex-1 flex-col gap-3 overflow-y-auto p-3.5">
+          <div className="flex items-center justify-between gap-3 rounded-lg border border-white/[0.07] bg-[#0c0d10] p-3">
             <div className="flex items-center gap-3 min-w-0">
-              <AppWindow className="h-8 w-8 shrink-0 text-cyan-400" />
+              <AppWindow className="h-6 w-6 shrink-0 text-zinc-400" />
               <div className="min-w-0">
-                <div className="truncate text-sm font-bold text-white">{cue?.label ?? media.name}</div>
-                <div className="truncate text-[11px] text-zinc-400">
-                  Capturing: {media.windowTitle || 'Selected Window'}
+                <div className="truncate text-xs font-semibold text-white">{cue?.label ?? media.name}</div>
+                <div className="truncate text-[11px] text-zinc-500">
+                  Window: {media.windowTitle || 'Selected Window'}
                 </div>
               </div>
             </div>
             <button
               onClick={() => onSwitchCaptureWindow(media.id)}
-              className="shrink-0 rounded bg-cyan-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-cyan-500"
+              className="shrink-0 whitespace-nowrap rounded-md bg-zinc-100 px-3 py-1.5 text-xs font-semibold text-zinc-950 hover:bg-white transition"
             >
               Switch Window
             </button>
           </div>
 
-          {/* Crop Controls (Hide Chrome Tabs / Address Bar) */}
-          <div className="rounded-lg border border-zinc-800 bg-zinc-950/75 p-3 space-y-3">
+          <div className="rounded-lg border border-white/[0.07] bg-[#0c0d10] p-3 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 text-[11px] font-bold tracking-wider text-zinc-300 uppercase">
-                <Crop className="h-3.5 w-3.5 text-cyan-400" />
-                <span>Window Edge Crop (Live)</span>
+              <div className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-zinc-400 uppercase">
+                <Crop className="h-3.5 w-3.5" />
+                <span>Edge Crop</span>
               </div>
               <div className="flex items-center gap-1.5">
                 <button
                   onClick={() =>
                     updateWindowCrop({ topPercent: 0, bottomPercent: 0, leftPercent: 0, rightPercent: 0 })
                   }
-                  className="rounded border border-zinc-700 bg-zinc-800 px-2 py-1 text-[10px] font-semibold text-zinc-200 hover:bg-zinc-700"
+                  className="rounded-md border border-white/[0.08] bg-[#191c22] px-2 py-1 text-[10px] font-medium text-zinc-300 hover:bg-[#22262e]"
                 >
-                  Full Window (0%)
+                  Full (0%)
                 </button>
                 <button
                   onClick={() =>
                     updateWindowCrop({ topPercent: 11, bottomPercent: 0, leftPercent: 0, rightPercent: 0 })
                   }
-                  className="rounded border border-cyan-500/50 bg-cyan-500/20 px-2 py-1 text-[10px] font-bold text-cyan-200 hover:bg-cyan-500/30"
+                  className="rounded-md border border-white/[0.15] bg-white/[0.08] px-2 py-1 text-[10px] font-semibold text-white hover:bg-white/[0.14]"
                 >
                   Hide Chrome Bar (11%)
                 </button>
@@ -585,10 +583,10 @@ export const ActiveDeckInspector: React.FC<ActiveDeckInspectorProps> = ({
             <div className="grid grid-cols-2 gap-3 text-[11px]">
               {(
                 [
-                  { key: 'topPercent', label: 'Top Crop (Tabs / URL Bar)' },
-                  { key: 'bottomPercent', label: 'Bottom Crop' },
-                  { key: 'leftPercent', label: 'Left Crop' },
-                  { key: 'rightPercent', label: 'Right Crop' },
+                  { key: 'topPercent', label: 'Top (Tabs / URL)' },
+                  { key: 'bottomPercent', label: 'Bottom' },
+                  { key: 'leftPercent', label: 'Left' },
+                  { key: 'rightPercent', label: 'Right' },
                 ] as const
               ).map((edge) => {
                 const val = media.windowCrop?.[edge.key] ?? 0;
@@ -596,7 +594,7 @@ export const ActiveDeckInspector: React.FC<ActiveDeckInspectorProps> = ({
                   <label key={edge.key} className="block">
                     <div className="mb-1 flex justify-between text-zinc-400">
                       <span>{edge.label}</span>
-                      <span className="font-mono text-cyan-300">{val}%</span>
+                      <span className="font-mono text-zinc-200">{val}%</span>
                     </div>
                     <input
                       type="range"
@@ -605,7 +603,7 @@ export const ActiveDeckInspector: React.FC<ActiveDeckInspectorProps> = ({
                       step={1}
                       value={val}
                       onChange={(e) => updateWindowCrop({ [edge.key]: Number(e.target.value) })}
-                      className="w-full accent-cyan-400"
+                      className="w-full"
                     />
                   </label>
                 );
@@ -613,15 +611,14 @@ export const ActiveDeckInspector: React.FC<ActiveDeckInspectorProps> = ({
             </div>
           </div>
 
-          {/* Display Fit */}
-          <div className="rounded-lg border border-zinc-800 bg-zinc-950/70 p-3">
-            <div className="mb-2 text-[11px] font-bold tracking-wider text-zinc-400 uppercase">
-              Window Display Fit
+          <div className="rounded-lg border border-white/[0.07] bg-[#0c0d10] p-3">
+            <div className="mb-2 text-[11px] font-semibold tracking-wider text-zinc-400 uppercase">
+              Display Fit
             </div>
             <div className="grid grid-cols-4 gap-1.5">
               {(
                 [
-                  { label: 'Auto (Global)', value: undefined },
+                  { label: 'Auto', value: undefined },
                   { label: 'Fit', value: 'contain' },
                   { label: 'Fill', value: 'cover' },
                   { label: 'Stretch', value: 'stretch' },
@@ -630,10 +627,10 @@ export const ActiveDeckInspector: React.FC<ActiveDeckInspectorProps> = ({
                 <button
                   key={opt.label}
                   onClick={() => setDeckScaleMode(opt.value)}
-                  className={`rounded border px-2 py-1.5 text-xs font-medium transition ${
+                  className={`rounded-md border px-2 py-1.5 text-xs font-medium transition ${
                     currentScaleOverride === opt.value
-                      ? 'border-emerald-500 bg-emerald-500/20 text-emerald-200'
-                      : 'border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-zinc-200'
+                      ? 'border-white/25 bg-white/[0.12] text-white'
+                      : 'border-white/[0.06] bg-[#16191f] text-zinc-400 hover:text-zinc-200'
                   }`}
                 >
                   {opt.label}
@@ -641,38 +638,31 @@ export const ActiveDeckInspector: React.FC<ActiveDeckInspectorProps> = ({
               ))}
             </div>
           </div>
-
-          <div className="rounded-lg border border-zinc-800 bg-zinc-950/60 p-2.5 text-[11px] text-zinc-400">
-            <strong className="text-zinc-200">Tip:</strong> Keep Google Chrome open behind StageDesk (do not minimize it
-            to the taskbar) so Windows continues rendering live frames. Chrome audio plays through your Windows default
-            audio output automatically.
-          </div>
         </div>
       )}
 
       {/* BUILT-IN WEB URL INSPECTOR */}
       {media?.type === 'web-url' && (
-        <div className="flex flex-1 flex-col gap-3 overflow-y-auto p-4">
-          <div className="flex items-center justify-between gap-3 rounded-lg border border-cyan-500/30 bg-zinc-950 p-3">
+        <div className="flex flex-1 flex-col gap-3 overflow-y-auto p-3.5">
+          <div className="flex items-center justify-between gap-3 rounded-lg border border-white/[0.07] bg-[#0c0d10] p-3">
             <div className="flex items-center gap-3 min-w-0">
-              <Globe className="h-8 w-8 shrink-0 text-cyan-300" />
+              <Globe className="h-6 w-6 shrink-0 text-zinc-400" />
               <div className="min-w-0">
-                <div className="truncate text-sm font-bold text-white">{cue?.label ?? media.name}</div>
-                <div className="truncate font-mono text-[11px] text-cyan-300">{media.webUrl}</div>
+                <div className="truncate text-xs font-semibold text-white">{cue?.label ?? media.name}</div>
+                <div className="truncate font-mono text-[11px] text-zinc-400">{media.webUrl}</div>
               </div>
             </div>
 
             <button
               onClick={() => onOpenInteractiveBrowser(media.id, media.webUrl || urlDraft)}
-              className="flex shrink-0 items-center gap-1.5 rounded bg-cyan-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-cyan-500"
-              title="Open this URL in an interactive StageDesk browser window captured live to Display 2 (great for clicking/spinning wheels)"
+              className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md bg-zinc-100 px-3 py-1.5 text-xs font-semibold text-zinc-950 hover:bg-white transition"
+              title="Open in an interactive StageDesk browser window captured live to Display 2"
             >
               <ExternalLink className="h-3.5 w-3.5" />
-              <span>Interactive Capture</span>
+              <span>Interactive</span>
             </button>
           </div>
 
-          {/* Browser Navigation & Address Bar */}
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -685,13 +675,13 @@ export const ActiveDeckInspector: React.FC<ActiveDeckInspectorProps> = ({
                 onSyncOutput();
               }
             }}
-            className="flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-950/75 p-2.5"
+            className="flex items-center gap-1.5 rounded-lg border border-white/[0.07] bg-[#0c0d10] p-2"
           >
             <button
               type="button"
               disabled={!isLiveTarget}
               onClick={() => onWebNav({ action: 'back' })}
-              className="rounded border border-zinc-800 bg-zinc-900 p-1.5 text-zinc-300 hover:bg-zinc-800 disabled:opacity-35"
+              className="rounded-md border border-white/[0.07] bg-[#181b21] p-1.5 text-zinc-300 hover:bg-[#22262e] disabled:opacity-30"
               title="Back"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
@@ -700,7 +690,7 @@ export const ActiveDeckInspector: React.FC<ActiveDeckInspectorProps> = ({
               type="button"
               disabled={!isLiveTarget}
               onClick={() => onWebNav({ action: 'forward' })}
-              className="rounded border border-zinc-800 bg-zinc-900 p-1.5 text-zinc-300 hover:bg-zinc-800 disabled:opacity-35"
+              className="rounded-md border border-white/[0.07] bg-[#181b21] p-1.5 text-zinc-300 hover:bg-[#22262e] disabled:opacity-30"
               title="Forward"
             >
               <ArrowRight className="h-3.5 w-3.5" />
@@ -709,8 +699,8 @@ export const ActiveDeckInspector: React.FC<ActiveDeckInspectorProps> = ({
               type="button"
               disabled={!isLiveTarget}
               onClick={() => onWebNav({ action: 'reload' })}
-              className="rounded border border-zinc-800 bg-zinc-900 p-1.5 text-zinc-300 hover:bg-zinc-800 disabled:opacity-35"
-              title="Reload Page on Output"
+              className="rounded-md border border-white/[0.07] bg-[#181b21] p-1.5 text-zinc-300 hover:bg-[#22262e] disabled:opacity-30"
+              title="Reload"
             >
               <RefreshCw className="h-3.5 w-3.5" />
             </button>
@@ -719,21 +709,20 @@ export const ActiveDeckInspector: React.FC<ActiveDeckInspectorProps> = ({
               type="text"
               value={urlDraft}
               onChange={(e) => setUrlDraft(e.target.value)}
-              className="flex-1 rounded border border-zinc-700 bg-zinc-900 px-2.5 py-1 font-mono text-xs text-white focus:border-cyan-400 focus:outline-none"
+              className="flex-1 rounded-md border border-white/[0.08] bg-[#111317] px-2.5 py-1 font-mono text-xs text-white focus:border-white/30 focus:outline-none"
             />
             <button
               type="submit"
-              className="rounded bg-emerald-600 px-3 py-1 text-xs font-bold text-white hover:bg-emerald-500"
+              className="rounded-md bg-zinc-100 px-3 py-1 text-xs font-semibold text-zinc-950 hover:bg-white"
             >
               Go
             </button>
           </form>
 
-          {/* Zoom Slider */}
-          <div className="rounded-lg border border-zinc-800 bg-zinc-950/75 p-3">
+          <div className="rounded-lg border border-white/[0.07] bg-[#0c0d10] p-3">
             <div className="mb-1.5 flex items-center justify-between text-xs">
-              <span className="font-semibold text-zinc-300">Page Zoom</span>
-              <span className="font-mono text-cyan-300">{Math.round((media.webZoom ?? 1) * 100)}%</span>
+              <span className="font-medium text-zinc-400">Page Zoom</span>
+              <span className="font-mono text-zinc-200">{Math.round((media.webZoom ?? 1) * 100)}%</span>
             </div>
             <input
               type="range"
@@ -750,44 +739,35 @@ export const ActiveDeckInspector: React.FC<ActiveDeckInspectorProps> = ({
                   onSyncOutput();
                 }
               }}
-              className="w-full accent-cyan-400"
+              className="w-full"
             />
-          </div>
-
-          <div className="rounded-lg border border-zinc-800 bg-zinc-950/60 p-2.5 text-[11px] text-zinc-400">
-            Need to click buttons, spin a raffle wheel, or sign in interactively on Display 1 while Display 2 mirrors
-            every click live? Click <strong className="text-cyan-300">Interactive Capture</strong> above!
           </div>
         </div>
       )}
 
       {/* SINGLE STILL IMAGE INSPECTOR */}
       {media?.type === 'image' && (
-        <div className="flex flex-1 flex-col gap-3 overflow-y-auto p-4">
-          <div className="flex items-center gap-3 rounded-lg border border-zinc-800 bg-zinc-950 p-3">
-            <ImageIcon className="h-8 w-8 shrink-0 text-violet-400" />
+        <div className="flex flex-1 flex-col gap-3 overflow-y-auto p-3.5">
+          <div className="flex items-center gap-3 rounded-lg border border-white/[0.07] bg-[#0c0d10] p-3">
+            <ImageIcon className="h-6 w-6 shrink-0 text-zinc-400" />
             <div className="min-w-0 flex-1">
-              <div className="truncate text-sm font-bold text-white">{cue?.label ?? media.name}</div>
+              <div className="truncate text-xs font-semibold text-white">{cue?.label ?? media.name}</div>
               <div className="truncate text-[11px] text-zinc-500">{media.filePath}</div>
             </div>
           </div>
 
-          <div className="relative aspect-video max-h-52 w-full overflow-hidden rounded-lg border border-zinc-800 bg-black">
-            <img
-              src={buildMediaUrl(media.filePath)}
-              alt={media.name}
-              className="h-full w-full object-contain"
-            />
+          <div className="relative aspect-video max-h-52 w-full overflow-hidden rounded-lg border border-white/[0.07] bg-black">
+            <img src={buildMediaUrl(media.filePath)} alt={media.name} className="h-full w-full object-contain" />
           </div>
 
-          <div className="rounded-lg border border-zinc-800 bg-zinc-950/70 p-3">
-            <div className="mb-2 text-[11px] font-bold tracking-wider text-zinc-400 uppercase">
-              Image Display Fit
+          <div className="rounded-lg border border-white/[0.07] bg-[#0c0d10] p-3">
+            <div className="mb-2 text-[11px] font-semibold tracking-wider text-zinc-400 uppercase">
+              Display Fit
             </div>
             <div className="grid grid-cols-4 gap-1.5">
               {(
                 [
-                  { label: 'Auto (Global)', value: undefined },
+                  { label: 'Auto', value: undefined },
                   { label: 'Fit', value: 'contain' },
                   { label: 'Fill', value: 'cover' },
                   { label: 'Stretch', value: 'stretch' },
@@ -796,10 +776,10 @@ export const ActiveDeckInspector: React.FC<ActiveDeckInspectorProps> = ({
                 <button
                   key={opt.label}
                   onClick={() => setDeckScaleMode(opt.value)}
-                  className={`rounded border px-2 py-1.5 text-xs font-medium transition ${
+                  className={`rounded-md border px-2 py-1.5 text-xs font-medium transition ${
                     currentScaleOverride === opt.value
-                      ? 'border-emerald-500 bg-emerald-500/20 text-emerald-200'
-                      : 'border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-zinc-200'
+                      ? 'border-white/25 bg-white/[0.12] text-white'
+                      : 'border-white/[0.06] bg-[#16191f] text-zinc-400 hover:text-zinc-200'
                   }`}
                 >
                   {opt.label}
@@ -812,18 +792,18 @@ export const ActiveDeckInspector: React.FC<ActiveDeckInspectorProps> = ({
 
       {/* AVP VIDEO INSPECTOR */}
       {media?.type === 'video' && (
-        <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-4">
-          <div className="flex items-start gap-3 rounded-lg border border-zinc-800 bg-zinc-950 p-3">
-            <Film className="h-8 w-8 shrink-0 text-sky-400" />
+        <div className="flex flex-1 flex-col gap-3 overflow-y-auto p-3.5">
+          <div className="flex items-start gap-3 rounded-lg border border-white/[0.07] bg-[#0c0d10] p-3">
+            <Film className="h-6 w-6 shrink-0 text-zinc-400 mt-0.5" />
             <div className="min-w-0 flex-1">
-              <div className="truncate text-sm font-bold text-white">{cue?.label ?? media.name}</div>
+              <div className="truncate text-xs font-semibold text-white">{cue?.label ?? media.name}</div>
               <div className="truncate text-[11px] text-zinc-500">{media.filePath}</div>
-              <div className="mt-1.5 flex flex-wrap gap-2 text-[11px] font-mono text-zinc-300">
-                <span className="rounded bg-zinc-800 px-2 py-0.5">
-                  Duration: {media.duration ? formatTimecode(media.duration) : 'Unknown'}
+              <div className="mt-1.5 flex flex-wrap gap-1.5 text-[10px] font-mono text-zinc-400">
+                <span className="rounded bg-white/[0.06] px-2 py-0.5">
+                  {media.duration ? formatTimecode(media.duration) : 'Unknown'}
                 </span>
                 {media.width && media.height && (
-                  <span className="rounded bg-zinc-800 px-2 py-0.5">
+                  <span className="rounded bg-white/[0.06] px-2 py-0.5">
                     {media.width} × {media.height}
                   </span>
                 )}
@@ -832,7 +812,7 @@ export const ActiveDeckInspector: React.FC<ActiveDeckInspectorProps> = ({
           </div>
 
           {media.warning && (
-            <div className="flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-950/30 p-3 text-xs text-amber-200">
+            <div className="flex items-start gap-2 rounded-lg border border-amber-500/35 bg-amber-950/20 p-3 text-xs text-amber-200">
               <AlertTriangle className="h-4 w-4 shrink-0 text-amber-400 mt-0.5" />
               <span>{media.warning}</span>
             </div>
@@ -840,26 +820,26 @@ export const ActiveDeckInspector: React.FC<ActiveDeckInspectorProps> = ({
 
           {cue ? (
             <div className="grid grid-cols-2 gap-3">
-              <div className="rounded-lg border border-zinc-800 bg-zinc-950/70 p-3">
-                <div className="mb-2 text-[11px] font-bold tracking-wider text-zinc-400 uppercase">
-                  Cue Scaling Override
+              <div className="rounded-lg border border-white/[0.07] bg-[#0c0d10] p-3">
+                <div className="mb-2 text-[11px] font-semibold tracking-wider text-zinc-400 uppercase">
+                  Display Fit
                 </div>
                 <div className="grid grid-cols-2 gap-1.5">
                   {(
                     [
-                      { label: 'Global Default', value: undefined },
-                      { label: 'Fit (Contain)', value: 'contain' },
-                      { label: 'Fill (Cover)', value: 'cover' },
+                      { label: 'Auto', value: undefined },
+                      { label: 'Fit', value: 'contain' },
+                      { label: 'Fill', value: 'cover' },
                       { label: 'Stretch', value: 'stretch' },
                     ] as Array<{ label: string; value: ScaleMode | undefined }>
                   ).map((opt) => (
                     <button
                       key={opt.label}
                       onClick={() => updateCueAndMaybeSync({ scaleMode: opt.value })}
-                      className={`rounded border px-2 py-1.5 text-xs font-medium transition ${
+                      className={`rounded-md border px-2 py-1.5 text-xs font-medium transition ${
                         cue.scaleMode === opt.value
-                          ? 'border-emerald-500 bg-emerald-500/20 text-emerald-200'
-                          : 'border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-zinc-200'
+                          ? 'border-white/25 bg-white/[0.12] text-white'
+                          : 'border-white/[0.06] bg-[#16191f] text-zinc-400 hover:text-zinc-200'
                       }`}
                     >
                       {opt.label}
@@ -868,46 +848,46 @@ export const ActiveDeckInspector: React.FC<ActiveDeckInspectorProps> = ({
                 </div>
               </div>
 
-              <div className="rounded-lg border border-zinc-800 bg-zinc-950/70 p-3 space-y-2.5">
-                <div className="text-[11px] font-bold tracking-wider text-zinc-400 uppercase">
-                  Playback Behavior
+              <div className="rounded-lg border border-white/[0.07] bg-[#0c0d10] p-3 space-y-2.5">
+                <div className="text-[11px] font-semibold tracking-wider text-zinc-400 uppercase">
+                  Playback
                 </div>
-                <label className="flex items-center justify-between text-xs text-zinc-200 cursor-pointer">
+                <label className="flex items-center justify-between text-xs text-zinc-300 cursor-pointer">
                   <span>Loop Continuously</span>
                   <input
                     type="checkbox"
                     checked={Boolean(cue.loop)}
                     onChange={(e) => updateCueAndMaybeSync({ loop: e.target.checked })}
-                    className="accent-emerald-500"
+                    className="accent-zinc-200"
                   />
                 </label>
-                <label className="flex items-center justify-between text-xs text-zinc-200 cursor-pointer">
-                  <span>Auto-Play on Cut/Fade</span>
+                <label className="flex items-center justify-between text-xs text-zinc-300 cursor-pointer">
+                  <span>Auto-Play on Take</span>
                   <input
                     type="checkbox"
                     checked={cue.autoPlay !== false}
                     onChange={(e) => updateCueAndMaybeSync({ autoPlay: e.target.checked })}
-                    className="accent-emerald-500"
+                    className="accent-zinc-200"
                   />
                 </label>
 
                 <div className="pt-1">
-                  <div className="mb-1 text-[11px] text-zinc-400">When AVP Finishes:</div>
+                  <div className="mb-1 text-[11px] text-zinc-500">On Finish:</div>
                   <div className="grid grid-cols-3 gap-1">
                     {(
                       [
                         { label: 'Hold', value: 'hold' },
                         { label: 'FTB', value: 'ftb' },
-                        { label: 'Auto-Next', value: 'next' },
+                        { label: 'Next', value: 'next' },
                       ] as Array<{ label: string; value: EndAction }>
                     ).map((opt) => (
                       <button
                         key={opt.value}
                         onClick={() => updateCueAndMaybeSync({ endAction: opt.value })}
-                        className={`rounded border py-1 text-[11px] font-semibold ${
+                        className={`rounded-md border py-1 text-[11px] font-medium ${
                           (cue.endAction ?? 'hold') === opt.value
-                            ? 'border-emerald-500 bg-emerald-500/20 text-emerald-200'
-                            : 'border-zinc-800 bg-zinc-900 text-zinc-400'
+                            ? 'border-white/25 bg-white/[0.12] text-white'
+                            : 'border-white/[0.06] bg-[#16191f] text-zinc-400'
                         }`}
                       >
                         {opt.label}
@@ -917,10 +897,10 @@ export const ActiveDeckInspector: React.FC<ActiveDeckInspectorProps> = ({
                 </div>
               </div>
 
-              <div className="col-span-2 rounded-lg border border-zinc-800 bg-zinc-950/70 p-3">
+              <div className="col-span-2 rounded-lg border border-white/[0.07] bg-[#0c0d10] p-3">
                 <div className="mb-1.5 flex items-center justify-between text-xs">
-                  <span className="font-semibold text-zinc-300">Cue Volume Trim</span>
-                  <span className="font-mono text-emerald-300">{Math.round((cue.volume ?? 1) * 100)}%</span>
+                  <span className="font-medium text-zinc-400">Cue Volume Trim</span>
+                  <span className="font-mono text-zinc-200">{Math.round((cue.volume ?? 1) * 100)}%</span>
                 </div>
                 <input
                   type="range"
@@ -929,20 +909,20 @@ export const ActiveDeckInspector: React.FC<ActiveDeckInspectorProps> = ({
                   step={0.02}
                   value={cue.volume ?? 1}
                   onChange={(e) => updateCueAndMaybeSync({ volume: Number(e.target.value) })}
-                  className="w-full accent-emerald-500"
+                  className="w-full"
                 />
               </div>
             </div>
           ) : (
             <div className="space-y-3">
-              <div className="rounded-lg border border-zinc-800 bg-zinc-950/70 p-3">
-                <div className="mb-2 text-[11px] font-bold tracking-wider text-zinc-400 uppercase">
-                  AVP Display Fit
+              <div className="rounded-lg border border-white/[0.07] bg-[#0c0d10] p-3">
+                <div className="mb-2 text-[11px] font-semibold tracking-wider text-zinc-400 uppercase">
+                  Display Fit
                 </div>
                 <div className="grid grid-cols-4 gap-1.5">
                   {(
                     [
-                      { label: 'Auto (Global)', value: undefined },
+                      { label: 'Auto', value: undefined },
                       { label: 'Fit', value: 'contain' },
                       { label: 'Fill', value: 'cover' },
                       { label: 'Stretch', value: 'stretch' },
@@ -951,10 +931,10 @@ export const ActiveDeckInspector: React.FC<ActiveDeckInspectorProps> = ({
                     <button
                       key={opt.label}
                       onClick={() => setDeckScaleMode(opt.value)}
-                      className={`rounded border px-2 py-1.5 text-xs font-medium transition ${
+                      className={`rounded-md border px-2 py-1.5 text-xs font-medium transition ${
                         currentScaleOverride === opt.value
-                          ? 'border-emerald-500 bg-emerald-500/20 text-emerald-200'
-                          : 'border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-zinc-200'
+                          ? 'border-white/25 bg-white/[0.12] text-white'
+                          : 'border-white/[0.06] bg-[#16191f] text-zinc-400 hover:text-zinc-200'
                       }`}
                     >
                       {opt.label}
@@ -963,9 +943,9 @@ export const ActiveDeckInspector: React.FC<ActiveDeckInspectorProps> = ({
                 </div>
               </div>
 
-              <div className="rounded-lg border border-zinc-800 bg-zinc-950/60 p-3 text-xs text-zinc-400">
-                Add this AVP to the <strong className="text-zinc-200">Event Rundown</strong> to configure per-cue
-                Looping, End Actions, and Volume trim.
+              <div className="rounded-lg border border-white/[0.06] bg-[#0c0d10] p-3 text-[11px] text-zinc-500">
+                Add this AVP to the <strong className="text-zinc-300">Rundown</strong> for per-cue Looping, End Actions,
+                and Volume trim.
               </div>
             </div>
           )}

@@ -8,21 +8,52 @@
     width: 100%;
     margin: 0;
     padding: 0;
+    background-color: #0a0b0d;
+    color: #e4e6eb;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
 
-  /* Custom subtle dark scrollbars for broadcast console */
+  /* Subtle dark scrollbars */
   ::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
+    width: 6px;
+    height: 6px;
   }
   ::-webkit-scrollbar-track {
-    background: #09090b;
+    background: transparent;
   }
   ::-webkit-scrollbar-thumb {
-    background: #27272a;
-    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.12);
+    border-radius: 999px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: #3f3f46;
+    background: rgba(255, 255, 255, 0.22);
+  }
+
+  /* Sleek monochrome broadcast sliders */
+  input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    background: rgba(255, 255, 255, 0.12);
+    height: 4px;
+    border-radius: 999px;
+    outline: none;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 12px;
+    height: 12px;
+    border-radius: 999px;
+    background: #f4f4f5;
+    border: 1px solid rgba(0, 0, 0, 0.5);
+    cursor: pointer;
+    transition: transform 120ms ease, background-color 120ms ease;
+  }
+  input[type="range"]::-webkit-slider-thumb:hover {
+    background: #ffffff;
+    transform: scale(1.12);
+  }
+  input[type="range"]:disabled {
+    opacity: 0.35;
   }
 }

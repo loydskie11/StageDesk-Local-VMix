@@ -71,17 +71,17 @@ export const TopBar: React.FC<TopBarProps> = ({
   };
 
   return (
-    <header className="flex h-13 shrink-0 items-center justify-between gap-3 border-b border-zinc-800 bg-zinc-900/95 px-3">
+    <header className="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-white/[0.07] bg-[#111317] px-3">
       {/* Brand + Show File Controls */}
-      <div className="flex items-center gap-2.5">
-        <div className="flex items-center gap-2 rounded-lg bg-[#011136] px-2.5 py-1 border border-cyan-500/30 shadow-sm">
+      <div className="flex items-center gap-2 min-w-0">
+        <div className="flex shrink-0 items-center gap-2 rounded-md border border-white/[0.08] bg-[#0a0b0d] px-2 py-1">
           <img
             src="./logo-mark.png"
             alt="StageDesk"
             draggable={false}
-            className="h-6 w-6 rounded-sm object-cover select-none"
+            className="h-5 w-5 rounded-[3px] object-cover select-none"
           />
-          <span className="text-sm font-extrabold tracking-tight text-white">
+          <span className="text-[13px] font-bold tracking-tight text-white">
             Stage<span className="text-cyan-400">Desk</span>
           </span>
         </div>
@@ -90,14 +90,14 @@ export const TopBar: React.FC<TopBarProps> = ({
           type="text"
           value={showName}
           onChange={(e) => setShowName(e.target.value)}
-          className="w-44 rounded border border-transparent bg-transparent px-2 py-1 text-xs font-medium text-zinc-200 hover:border-zinc-700 focus:border-emerald-500 focus:bg-zinc-950 focus:outline-none"
+          className="w-40 rounded-md border border-transparent bg-transparent px-2 py-1 text-xs font-medium text-zinc-300 hover:border-white/[0.08] hover:bg-white/[0.02] focus:border-white/25 focus:bg-[#090a0c] focus:text-white focus:outline-none"
           title="Event / Show Name"
         />
 
-        <div className="flex items-center gap-1 border-l border-zinc-800 pl-2">
+        <div className="flex items-center gap-0.5 border-l border-white/[0.07] pl-2">
           <button
             onClick={onNewShow}
-            className="flex items-center gap-1 rounded px-2 py-1 text-xs text-zinc-300 hover:bg-zinc-800 hover:text-white"
+            className="flex items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1 text-xs text-zinc-400 hover:bg-white/[0.06] hover:text-zinc-100 transition"
             title="New Show"
           >
             <PlusSquare className="h-3.5 w-3.5" />
@@ -105,7 +105,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           </button>
           <button
             onClick={onOpenShow}
-            className="flex items-center gap-1 rounded px-2 py-1 text-xs text-zinc-300 hover:bg-zinc-800 hover:text-white"
+            className="flex items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1 text-xs text-zinc-400 hover:bg-white/[0.06] hover:text-zinc-100 transition"
             title="Open Show File (.stagedesk.json)"
           >
             <FolderOpen className="h-3.5 w-3.5" />
@@ -113,7 +113,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           </button>
           <button
             onClick={onSaveShow}
-            className="flex items-center gap-1 rounded px-2 py-1 text-xs text-zinc-300 hover:bg-zinc-800 hover:text-white"
+            className="flex items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1 text-xs text-zinc-400 hover:bg-white/[0.06] hover:text-zinc-100 transition"
             title="Save Show File"
           >
             <Save className="h-3.5 w-3.5" />
@@ -123,26 +123,26 @@ export const TopBar: React.FC<TopBarProps> = ({
       </div>
 
       {/* Output Routing, Audio & LED Wall Controls */}
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-1.5 shrink-0">
         {/* Audio Output Device Selector */}
-        <div className="hidden lg:flex items-center gap-1.5 rounded border border-zinc-800 bg-zinc-950 px-2 py-1">
-          <Volume2 className="h-3.5 w-3.5 text-zinc-400" />
+        <div className="hidden lg:flex h-7 items-center gap-1.5 rounded-md border border-white/[0.07] bg-[#0a0b0d] px-2">
+          <Volume2 className="h-3.5 w-3.5 shrink-0 text-zinc-500" />
           <select
             value={outputConfig.audioDeviceId}
             onChange={(e) => {
               setOutputConfig({ audioDeviceId: e.target.value });
               onSyncOutput();
             }}
-            className="max-w-36 bg-transparent text-xs text-zinc-200 focus:outline-none"
+            className="max-w-36 bg-transparent text-xs text-zinc-300 focus:outline-none"
             title="Program Audio Output Device"
           >
             {audioDevices.length === 0 ? (
-              <option value="default" className="bg-zinc-900">
+              <option value="default" className="bg-[#111317]">
                 System Default Audio
               </option>
             ) : (
               audioDevices.map((d) => (
-                <option key={d.deviceId} value={d.deviceId} className="bg-zinc-900">
+                <option key={d.deviceId} value={d.deviceId} className="bg-[#111317]">
                   {d.label}
                 </option>
               ))
@@ -150,9 +150,9 @@ export const TopBar: React.FC<TopBarProps> = ({
           </select>
         </div>
 
-        {/* Display Selector + Refresh + Duplicate-Mode Extend Helper */}
-        <div className="flex items-center gap-1 rounded border border-zinc-800 bg-zinc-950 px-2 py-1">
-          <Monitor className="h-3.5 w-3.5 text-zinc-400" />
+        {/* Display Selector + Refresh */}
+        <div className="flex h-7 items-center gap-1 rounded-md border border-white/[0.07] bg-[#0a0b0d] px-2">
+          <Monitor className="h-3.5 w-3.5 shrink-0 text-zinc-500" />
           <select
             value={outputConfig.targetDisplayId ?? ''}
             onChange={(e) => {
@@ -163,14 +163,14 @@ export const TopBar: React.FC<TopBarProps> = ({
             title="Target Output Display (LED Wall / TV)"
           >
             {displays.map((d) => (
-              <option key={d.id} value={d.id} className="bg-zinc-900">
+              <option key={d.id} value={d.id} className="bg-[#111317]">
                 {d.label}
               </option>
             ))}
           </select>
           <button
             onClick={onRefreshDisplays}
-            className="rounded p-0.5 text-zinc-400 hover:bg-zinc-800 hover:text-white"
+            className="rounded p-0.5 text-zinc-500 hover:bg-white/[0.08] hover:text-zinc-200 transition"
             title="Refresh Connected Displays"
           >
             <RefreshCw className="h-3 w-3" />
@@ -180,7 +180,7 @@ export const TopBar: React.FC<TopBarProps> = ({
         {likelyDuplicateMode && (
           <button
             onClick={onExtendDisplays}
-            className="flex items-center gap-1 rounded border border-amber-500/70 bg-amber-500/20 px-2 py-1.5 text-[11px] font-bold text-amber-200 hover:bg-amber-500/30 animate-pulse"
+            className="flex h-7 items-center gap-1 whitespace-nowrap rounded-md border border-amber-500/40 bg-amber-500/10 px-2 text-xs font-semibold text-amber-300 hover:bg-amber-500/20 transition"
             title="2nd HDMI display detected in Windows Duplicate mode — click to switch to Extend Displays"
           >
             <AlertTriangle className="h-3.5 w-3.5 text-amber-400" />
@@ -188,27 +188,29 @@ export const TopBar: React.FC<TopBarProps> = ({
           </button>
         )}
 
+        <div className="mx-0.5 h-4 w-px bg-white/[0.08]" />
+
         {/* LED Mapping Button */}
         <button
           onClick={onOpenLedMapping}
-          className={`flex items-center gap-1.5 rounded border px-2.5 py-1.5 text-xs font-medium transition ${
+          className={`flex h-7 items-center gap-1.5 whitespace-nowrap rounded-md border px-2.5 text-xs font-medium transition ${
             outputConfig.mappingMode === 'custom'
-              ? 'border-amber-500/50 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25'
-              : 'border-zinc-700 bg-zinc-800 text-zinc-200 hover:bg-zinc-700'
+              ? 'border-white/25 bg-white/[0.12] text-white'
+              : 'border-white/[0.07] bg-[#191c22] text-zinc-300 hover:bg-[#22262e] hover:text-white'
           }`}
           title="Configure LED Wall Scaling & Custom Pixel Mapping"
         >
-          <SlidersHorizontal className="h-3.5 w-3.5" />
+          <SlidersHorizontal className="h-3.5 w-3.5 text-zinc-400" />
           <span>LED Map</span>
         </button>
 
         {/* Alignment Test Pattern Toggle */}
         <button
           onClick={toggleTestPattern}
-          className={`flex items-center gap-1.5 rounded border px-2.5 py-1.5 text-xs font-medium transition ${
+          className={`flex h-7 items-center gap-1.5 whitespace-nowrap rounded-md border px-2.5 text-xs font-medium transition ${
             outputConfig.showTestPattern
-              ? 'border-emerald-400 bg-emerald-500/20 text-emerald-200'
-              : 'border-zinc-700 bg-zinc-800 text-zinc-300 hover:bg-zinc-700'
+              ? 'border-white/30 bg-white/[0.14] text-white'
+              : 'border-white/[0.07] bg-[#191c22] text-zinc-400 hover:bg-[#22262e] hover:text-zinc-100'
           }`}
           title="Toggle LED Wall Alignment Test Grid"
         >
@@ -219,36 +221,36 @@ export const TopBar: React.FC<TopBarProps> = ({
         {/* Windowed Test Output Button */}
         <button
           onClick={() => onToggleOutput(true)}
-          className={`flex items-center gap-1.5 rounded border px-2.5 py-1.5 text-xs font-medium transition ${
+          className={`flex h-7 items-center gap-1.5 whitespace-nowrap rounded-md border px-2.5 text-xs font-medium transition ${
             outputConfig.isLive && outputConfig.windowedTestMode
-              ? 'border-sky-400 bg-sky-500/20 text-sky-200'
-              : 'border-zinc-700 bg-zinc-800 text-zinc-300 hover:bg-zinc-700'
+              ? 'border-white/30 bg-white/[0.14] text-white'
+              : 'border-white/[0.07] bg-[#191c22] text-zinc-300 hover:bg-[#22262e] hover:text-white'
           }`}
           title="Open Program Output in a Movable Test Window on Laptop"
         >
-          <AppWindow className="h-3.5 w-3.5" />
+          <AppWindow className="h-3.5 w-3.5 text-zinc-400" />
           <span>Test Win</span>
         </button>
 
         {/* Main GO LIVE Fullscreen Display 2 Button */}
         <button
           onClick={() => onToggleOutput(false)}
-          className={`flex items-center gap-1.5 rounded px-3 py-1.5 text-xs font-bold tracking-wide transition shadow-sm ${
+          className={`flex h-7 items-center gap-1.5 whitespace-nowrap rounded-md px-3 text-xs font-semibold tracking-wide transition ${
             outputConfig.isLive && !outputConfig.windowedTestMode
-              ? 'bg-red-600 text-white hover:bg-red-500 ring-2 ring-red-400/50'
-              : 'bg-emerald-600 text-white hover:bg-emerald-500'
+              ? 'bg-red-600 text-white hover:bg-red-500'
+              : 'bg-zinc-100 text-zinc-950 hover:bg-white'
           }`}
           title="Send Borderless Fullscreen Output Directly to Selected External Display"
         >
           {outputConfig.isLive && !outputConfig.windowedTestMode ? (
             <>
-              <Square className="h-3.5 w-3.5 fill-current" />
-              <span>OUTPUT LIVE</span>
+              <Square className="h-3 w-3 fill-current" />
+              <span>LIVE</span>
             </>
           ) : (
             <>
               <MonitorPlay className="h-3.5 w-3.5" />
-              <span>GO LIVE</span>
+              <span>Go Live</span>
             </>
           )}
         </button>

@@ -12,7 +12,6 @@ import {
   Play,
   Plus,
   RotateCcw,
-  Sparkles,
   Trash2,
   Tv,
   X,
@@ -63,13 +62,11 @@ export const OverlaysPanel: React.FC<OverlaysPanelProps> = ({
   const showLowerThirdPreset = useSwitcherStore((s) => s.showLowerThirdPreset);
   const hideLowerThird = useSwitcherStore((s) => s.hideLowerThird);
 
-  // Phase 3: Custom Image Overlays
   const updateImageOverlay = useSwitcherStore((s) => s.updateImageOverlay);
   const toggleImageOverlay = useSwitcherStore((s) => s.toggleImageOverlay);
   const removeImageOverlay = useSwitcherStore((s) => s.removeImageOverlay);
   const reorderImageOverlay = useSwitcherStore((s) => s.reorderImageOverlay);
 
-  // Phase 3: Event Timer
   const setTimerConfig = useSwitcherStore((s) => s.setTimerConfig);
   const toggleTimerVisible = useSwitcherStore((s) => s.toggleTimerVisible);
   const startTimer = useSwitcherStore((s) => s.startTimer);
@@ -82,13 +79,11 @@ export const OverlaysPanel: React.FC<OverlaysPanelProps> = ({
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const canvasRef = useRef<HTMLDivElement | null>(null);
 
-  // Lower-third form state
   const [newTitle, setNewTitle] = useState('');
   const [newSubtitle, setNewSubtitle] = useState('');
   const [newAccent, setNewAccent] = useState<LowerThirdAccent>('emerald');
   const [newStyle, setNewStyle] = useState<LowerThirdStyle>('bar');
 
-  // Timer live readout & custom MM:SS inputs
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [customMin, setCustomMin] = useState(5);
   const [customSec, setCustomSec] = useState(0);
@@ -100,7 +95,6 @@ export const OverlaysPanel: React.FC<OverlaysPanelProps> = ({
     return () => window.clearInterval(id);
   }, [overlays.timer.running, overlays.timer.targetEndTimeMs]);
 
-  // Auto-select latest custom image overlay when list changes
   useEffect(() => {
     if (overlays.images.length === 0) {
       setSelectedImageId(null);
@@ -113,13 +107,11 @@ export const OverlaysPanel: React.FC<OverlaysPanelProps> = ({
   const activeImagesCount = overlays.images.filter((i) => i.enabled).length;
   const timerRemaining = computeTimerRemainingSec(overlays.timer, nowMs);
 
-  // Pointer drag positioning on the 16:9 stage preview canvas
   const updateDragPosition = (clientX: number, clientY: number, imgId: string) => {
     const rect = canvasRef.current?.getBoundingClientRect();
     if (!rect || rect.width <= 0 || rect.height <= 0) return;
     let x = ((clientX - rect.left) / rect.width) * 100;
     let y = ((clientY - rect.top) / rect.height) * 100;
-    // Gentle center snap at 50% ± 2%
     if (Math.abs(x - 50) <= 2) x = 50;
     if (Math.abs(y - 50) <= 2) y = 50;
     updateImageOverlay(imgId, {
@@ -145,89 +137,62 @@ export const OverlaysPanel: React.FC<OverlaysPanelProps> = ({
 
   return (
     <div className="flex flex-1 flex-col overflow-hidden">
-      {/* Sub-tab Strip */}
-      <div className="grid grid-cols-4 gap-1 border-b border-zinc-800 bg-zinc-950/80 px-3 py-1.5 text-[11px]">
-        <button
-          onClick={() => setSubTab('images')}
-          className={`flex items-center justify-center gap-1.5 rounded py-1 font-semibold transition ${
-            subTab === 'images' ? 'bg-violet-600 text-white' : 'text-zinc-400 hover:bg-zinc-900 hover:text-zinc-200'
-          }`}
-        >
-          <ImageIcon className="h-3.5 w-3.5" />
-          <span>Images</span>
-          {activeImagesCount > 0 && (
-            <span className="rounded-full bg-emerald-400 px-1.5 text-[9px] font-black text-zinc-950">
-              {activeImagesCount}
-            </span>
-          )}
-        </button>
-
-        <button
-          onClick={() => setSubTab('timer')}
-          className={`flex items-center justify-center gap-1.5 rounded py-1 font-semibold transition ${
-            subTab === 'timer' ? 'bg-cyan-600 text-white' : 'text-zinc-400 hover:bg-zinc-900 hover:text-zinc-200'
-          }`}
-        >
-          <Clock className="h-3.5 w-3.5" />
-          <span>Timer</span>
-          {overlays.timer.enabled && <span className="h-2 w-2 rounded-full bg-emerald-300 animate-pulse" />}
-        </button>
-
-        <button
-          onClick={() => setSubTab('standby-logo')}
-          className={`flex items-center justify-center gap-1.5 rounded py-1 font-semibold transition ${
-            subTab === 'standby-logo'
-              ? 'bg-sky-600 text-white'
-              : 'text-zinc-400 hover:bg-zinc-900 hover:text-zinc-200'
-          }`}
-        >
-          <Tv className="h-3.5 w-3.5" />
-          <span>Standby &amp; Logo</span>
-          {(overlays.standby.enabled || overlays.logo.enabled) && (
-            <span className="h-2 w-2 rounded-full bg-sky-300 animate-pulse" />
-          )}
-        </button>
-
-        <button
-          onClick={() => setSubTab('lower-third')}
-          className={`flex items-center justify-center gap-1.5 rounded py-1 font-semibold transition ${
-            subTab === 'lower-third'
-              ? 'bg-amber-600 text-white'
-              : 'text-zinc-400 hover:bg-zinc-900 hover:text-zinc-200'
-          }`}
-        >
-          <MessageSquareText className="h-3.5 w-3.5" />
-          <span>Lower-3rds</span>
-          {overlays.lowerThird.enabled && <span className="h-2 w-2 rounded-full bg-amber-300 animate-pulse" />}
-        </button>
+      {/* Monochrome Sub-tab Strip */}
+      <div className="grid grid-cols-4 gap-1 border-b border-white/[0.06] bg-[#0e1014] px-3 py-1.5 text-[11px]">
+        {(
+          [
+            { id: 'images', label: 'Images', icon: ImageIcon, live: activeImagesCount > 0 },
+            { id: 'timer', label: 'Timer', icon: Clock, live: overlays.timer.enabled },
+            {
+              id: 'standby-logo',
+              label: 'Standby / Logo',
+              icon: Tv,
+              live: overlays.standby.enabled || overlays.logo.enabled,
+            },
+            { id: 'lower-third', label: 'Lower-3rds', icon: MessageSquareText, live: overlays.lowerThird.enabled },
+          ] as const
+        ).map((t) => {
+          const Icon = t.icon;
+          const active = subTab === t.id;
+          return (
+            <button
+              key={t.id}
+              onClick={() => setSubTab(t.id)}
+              className={`flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md py-1 font-medium transition ${
+                active ? 'bg-white/[0.12] text-white' : 'text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-200'
+              }`}
+            >
+              <Icon className="h-3.5 w-3.5 text-zinc-400" />
+              <span>{t.label}</span>
+              {t.live && <span className="h-1.5 w-1.5 rounded-full bg-red-500" />}
+            </button>
+          );
+        })}
       </div>
 
-      {/* SUB-TAB 1: MULTIPLE CUSTOM IMAGE OVERLAYS (WITH VISUAL 16:9 DRAG CANVAS) */}
+      {/* SUB-TAB 1: MULTIPLE CUSTOM IMAGE OVERLAYS */}
       {subTab === 'images' && (
         <div className="flex-1 overflow-y-auto p-3 space-y-3">
           <div className="flex items-center justify-between gap-2">
             <div>
-              <div className="text-xs font-bold text-zinc-100">Custom Image Overlays (Free Position &amp; Size)</div>
-              <div className="text-[10px] text-zinc-500">
-                Add QR codes, sponsor banners, or full-screen frames — drag directly on the 16:9 stage below.
-              </div>
+              <div className="text-xs font-semibold text-zinc-200">Custom Image Overlays</div>
+              <div className="text-[10px] text-zinc-500">Drag images on the 16:9 stage to place over live output.</div>
             </div>
             <button
               onClick={onPickCustomImageOverlay}
-              className="flex items-center gap-1 rounded bg-violet-600 px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-violet-500"
+              className="flex items-center gap-1 whitespace-nowrap rounded-md bg-zinc-100 px-2.5 py-1 text-[11px] font-semibold text-zinc-950 hover:bg-white transition"
             >
               <Plus className="h-3.5 w-3.5" />
-              <span>Add Image Overlay</span>
+              <span>Add Image</span>
             </button>
           </div>
 
           {overlays.images.length === 0 ? (
-            <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-zinc-800 bg-zinc-950/60 py-10 text-center text-zinc-500">
-              <ImageIcon className="h-8 w-8 opacity-35 mb-2" />
-              <p className="text-xs font-medium text-zinc-300">No Custom Image Overlays yet</p>
-              <p className="mt-1 max-w-sm text-[11px]">
-                Click <strong>Add Image Overlay</strong> to place transparent PNG frames, QR codes, event badges, or
-                pop-up graphics anywhere on your LED wall.
+            <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-white/[0.08] bg-[#0c0d10] py-10 text-center text-zinc-500">
+              <ImageIcon className="h-7 w-7 opacity-30 mb-2" />
+              <p className="text-xs font-medium text-zinc-400">No custom image overlays</p>
+              <p className="mt-1 max-w-xs text-[11px] text-zinc-500">
+                Add PNG frames, QR codes, or event graphics and position them anywhere on screen.
               </p>
             </div>
           ) : (
@@ -241,16 +206,15 @@ export const OverlaysPanel: React.FC<OverlaysPanelProps> = ({
                   }}
                   onPointerUp={() => setDraggingId(null)}
                   onPointerLeave={() => setDraggingId(null)}
-                  className="relative aspect-video w-full overflow-hidden rounded-lg border border-zinc-700 bg-zinc-950 select-none"
+                  className="relative aspect-video w-full overflow-hidden rounded-lg border border-white/[0.1] bg-[#090a0c] select-none"
                   style={{
                     backgroundImage:
-                      'linear-gradient(to right, rgba(255,255,255,0.06) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.06) 1px, transparent 1px)',
+                      'linear-gradient(to right, rgba(255,255,255,0.04) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.04) 1px, transparent 1px)',
                     backgroundSize: '10% 10%',
                   }}
                 >
-                  {/* Center crosshairs */}
-                  <div className="pointer-events-none absolute left-1/2 top-0 h-full w-px -translate-x-1/2 bg-violet-400/25" />
-                  <div className="pointer-events-none absolute left-0 top-1/2 h-px w-full -translate-y-1/2 bg-violet-400/25" />
+                  <div className="pointer-events-none absolute left-1/2 top-0 h-full w-px -translate-x-1/2 bg-white/[0.1]" />
+                  <div className="pointer-events-none absolute left-0 top-1/2 h-px w-full -translate-y-1/2 bg-white/[0.1]" />
 
                   {overlays.images.map((img) => {
                     const isSelected = selectedImage?.id === img.id;
@@ -263,10 +227,10 @@ export const OverlaysPanel: React.FC<OverlaysPanelProps> = ({
                           setDraggingId(img.id);
                           updateDragPosition(e.clientX, e.clientY, img.id);
                         }}
-                        className={`absolute cursor-move transition-shadow ${
+                        className={`absolute cursor-move ${
                           isSelected
-                            ? 'ring-2 ring-violet-400 shadow-lg'
-                            : 'hover:ring-1 hover:ring-zinc-400/70'
+                            ? 'ring-1 ring-white shadow-lg'
+                            : 'hover:ring-1 hover:ring-white/40'
                         }`}
                         style={{
                           left: `${img.xPercent}%`,
@@ -284,34 +248,31 @@ export const OverlaysPanel: React.FC<OverlaysPanelProps> = ({
                           className="block h-auto w-full object-contain"
                         />
                         {isSelected && (
-                          <span className="pointer-events-none absolute -top-5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-violet-600 px-1.5 py-0.5 font-mono text-[9px] font-bold text-white">
-                            {img.xPercent}%, {img.yPercent}% • W:{img.widthPercent}%
+                          <span className="pointer-events-none absolute -top-5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[9px] font-bold text-zinc-950">
+                            {img.xPercent}%, {img.yPercent}% · {img.widthPercent}%
                           </span>
                         )}
                       </div>
                     );
                   })}
 
-                  <div className="pointer-events-none absolute bottom-1.5 right-2 flex items-center gap-1 rounded bg-black/75 px-1.5 py-0.5 text-[9px] text-zinc-400">
+                  <div className="pointer-events-none absolute bottom-1.5 right-2 flex items-center gap-1 rounded bg-black/80 px-1.5 py-0.5 text-[9px] text-zinc-400">
                     <Move className="h-2.5 w-2.5" />
-                    <span>Drag image to move</span>
+                    <span>Drag to position</span>
                   </div>
                 </div>
 
-                {/* Selected Image Precision Controls */}
                 {selectedImage && (
-                  <div className="rounded-lg border border-zinc-800 bg-zinc-950/80 p-2.5 space-y-2">
+                  <div className="rounded-lg border border-white/[0.07] bg-[#0c0d10] p-2.5 space-y-2">
                     <div className="flex flex-wrap items-center justify-between gap-1.5">
-                      <span className="truncate text-[11px] font-bold text-violet-200">
-                        Adjusting: {selectedImage.name}
-                      </span>
+                      <span className="truncate text-[11px] font-semibold text-zinc-200">{selectedImage.name}</span>
                       <div className="flex flex-wrap gap-1 text-[10px]">
                         <button
                           onClick={() => {
                             updateImageOverlay(selectedImage.id, { xPercent: 50, yPercent: 50 });
                             onSyncOutput();
                           }}
-                          className="rounded border border-zinc-700 bg-zinc-800 px-1.5 py-0.5 text-zinc-200 hover:bg-zinc-700"
+                          className="rounded border border-white/[0.08] bg-[#191c22] px-1.5 py-0.5 text-zinc-300 hover:text-white"
                         >
                           Center
                         </button>
@@ -320,11 +281,10 @@ export const OverlaysPanel: React.FC<OverlaysPanelProps> = ({
                             updateImageOverlay(selectedImage.id, { xPercent: 50, yPercent: 50, widthPercent: 100 });
                             onSyncOutput();
                           }}
-                          className="flex items-center gap-0.5 rounded border border-zinc-700 bg-zinc-800 px-1.5 py-0.5 text-zinc-200 hover:bg-zinc-700"
-                          title="Stretch to 100% width centered (great for decorative PNG event frames)"
+                          className="flex items-center gap-0.5 rounded border border-white/[0.08] bg-[#191c22] px-1.5 py-0.5 text-zinc-300 hover:text-white"
                         >
                           <Maximize2 className="h-2.5 w-2.5" />
-                          <span>Full Frame</span>
+                          <span>Full</span>
                         </button>
                         {(
                           [
@@ -340,7 +300,7 @@ export const OverlaysPanel: React.FC<OverlaysPanelProps> = ({
                               updateImageOverlay(selectedImage.id, { xPercent: pt.x, yPercent: pt.y });
                               onSyncOutput();
                             }}
-                            className="rounded border border-zinc-800 bg-zinc-900 px-1.5 py-0.5 text-zinc-400 hover:text-white"
+                            className="rounded border border-white/[0.06] bg-[#14171c] px-1.5 py-0.5 text-zinc-400 hover:text-white"
                           >
                             {pt.label}
                           </button>
@@ -350,9 +310,9 @@ export const OverlaysPanel: React.FC<OverlaysPanelProps> = ({
 
                     <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-[10px]">
                       <label className="block">
-                        <div className="flex justify-between text-zinc-400">
-                          <span>Width Size</span>
-                          <span className="font-mono text-zinc-200">{selectedImage.widthPercent}%</span>
+                        <div className="flex justify-between text-zinc-500">
+                          <span>Size</span>
+                          <span className="font-mono text-zinc-300">{selectedImage.widthPercent}%</span>
                         </div>
                         <input
                           type="range"
@@ -364,14 +324,14 @@ export const OverlaysPanel: React.FC<OverlaysPanelProps> = ({
                             updateImageOverlay(selectedImage.id, { widthPercent: Number(e.target.value) });
                             onSyncOutput();
                           }}
-                          className="w-full accent-violet-500"
+                          className="w-full"
                         />
                       </label>
 
                       <label className="block">
-                        <div className="flex justify-between text-zinc-400">
+                        <div className="flex justify-between text-zinc-500">
                           <span>Opacity</span>
-                          <span className="font-mono text-zinc-200">{Math.round(selectedImage.opacity * 100)}%</span>
+                          <span className="font-mono text-zinc-300">{Math.round(selectedImage.opacity * 100)}%</span>
                         </div>
                         <input
                           type="range"
@@ -383,14 +343,14 @@ export const OverlaysPanel: React.FC<OverlaysPanelProps> = ({
                             updateImageOverlay(selectedImage.id, { opacity: Number(e.target.value) });
                             onSyncOutput();
                           }}
-                          className="w-full accent-violet-500"
+                          className="w-full"
                         />
                       </label>
 
                       <label className="block">
-                        <div className="flex justify-between text-zinc-400">
-                          <span>Horizontal (X)</span>
-                          <span className="font-mono text-zinc-200">{selectedImage.xPercent}%</span>
+                        <div className="flex justify-between text-zinc-500">
+                          <span>X Pos</span>
+                          <span className="font-mono text-zinc-300">{selectedImage.xPercent}%</span>
                         </div>
                         <input
                           type="range"
@@ -402,14 +362,14 @@ export const OverlaysPanel: React.FC<OverlaysPanelProps> = ({
                             updateImageOverlay(selectedImage.id, { xPercent: Number(e.target.value) });
                             onSyncOutput();
                           }}
-                          className="w-full accent-violet-500"
+                          className="w-full"
                         />
                       </label>
 
                       <label className="block">
-                        <div className="flex justify-between text-zinc-400">
-                          <span>Vertical (Y)</span>
-                          <span className="font-mono text-zinc-200">{selectedImage.yPercent}%</span>
+                        <div className="flex justify-between text-zinc-500">
+                          <span>Y Pos</span>
+                          <span className="font-mono text-zinc-300">{selectedImage.yPercent}%</span>
                         </div>
                         <input
                           type="range"
@@ -421,7 +381,7 @@ export const OverlaysPanel: React.FC<OverlaysPanelProps> = ({
                             updateImageOverlay(selectedImage.id, { yPercent: Number(e.target.value) });
                             onSyncOutput();
                           }}
-                          className="w-full accent-violet-500"
+                          className="w-full"
                         />
                       </label>
                     </div>
@@ -431,8 +391,8 @@ export const OverlaysPanel: React.FC<OverlaysPanelProps> = ({
 
               {/* Layer Stack List */}
               <div className="space-y-1.5">
-                <div className="text-[10px] font-bold tracking-wider text-zinc-400 uppercase">
-                  Image Overlay Layers ({overlays.images.length})
+                <div className="text-[10px] font-semibold tracking-wider text-zinc-500 uppercase">
+                  Layers ({overlays.images.length})
                 </div>
                 {overlays.images.map((img, idx) => {
                   const isSelected = selectedImage?.id === img.id;
@@ -442,19 +402,19 @@ export const OverlaysPanel: React.FC<OverlaysPanelProps> = ({
                       onClick={() => setSelectedImageId(img.id)}
                       className={`flex items-center gap-2 rounded-md border p-2 transition cursor-pointer ${
                         isSelected
-                          ? 'border-violet-500 bg-violet-950/30'
-                          : 'border-zinc-800 bg-zinc-950/70 hover:border-zinc-700'
+                          ? 'border-white/25 bg-white/[0.06]'
+                          : 'border-white/[0.06] bg-[#0c0d10] hover:border-white/[0.12]'
                       }`}
                     >
                       <img
                         src={buildMediaUrl(img.filePath)}
                         alt={img.name}
-                        className="h-9 w-12 shrink-0 rounded border border-zinc-800 bg-black object-contain"
+                        className="h-9 w-12 shrink-0 rounded border border-white/[0.08] bg-black object-contain"
                       />
                       <div className="min-w-0 flex-1">
-                        <div className="truncate text-xs font-semibold text-zinc-100">{img.name}</div>
+                        <div className="truncate text-xs font-medium text-zinc-200">{img.name}</div>
                         <div className="font-mono text-[10px] text-zinc-500">
-                          W:{img.widthPercent}% • ({img.xPercent}%, {img.yPercent}%)
+                          {img.widthPercent}% · ({img.xPercent}, {img.yPercent})
                         </div>
                       </div>
                       <div className="flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
@@ -463,13 +423,13 @@ export const OverlaysPanel: React.FC<OverlaysPanelProps> = ({
                             toggleImageOverlay(img.id);
                             onSyncOutput();
                           }}
-                          className={`rounded px-2 py-1 text-[10px] font-bold transition ${
+                          className={`rounded px-2 py-1 text-[10px] font-semibold transition ${
                             img.enabled
-                              ? 'bg-emerald-500 text-zinc-950'
-                              : 'bg-zinc-800 text-zinc-300 hover:bg-emerald-600 hover:text-white'
+                              ? 'bg-red-600 text-white'
+                              : 'border border-white/[0.08] bg-[#191c22] text-zinc-300 hover:bg-[#242832] hover:text-white'
                           }`}
                         >
-                          {img.enabled ? 'ON AIR' : 'SHOW'}
+                          {img.enabled ? 'LIVE' : 'Show'}
                         </button>
                         {idx > 0 && (
                           <button
@@ -501,7 +461,7 @@ export const OverlaysPanel: React.FC<OverlaysPanelProps> = ({
                             onSyncOutput();
                           }}
                           className="rounded p-1 text-zinc-500 hover:text-red-400"
-                          title="Delete Overlay"
+                          title="Delete"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -518,14 +478,13 @@ export const OverlaysPanel: React.FC<OverlaysPanelProps> = ({
       {/* SUB-TAB 2: EVENT COUNTDOWN TIMER OVERLAY */}
       {subTab === 'timer' && (
         <div className="flex-1 overflow-y-auto p-3 space-y-3">
-          {/* Live Digital Readout & Transport */}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-zinc-800 bg-zinc-950 p-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/[0.07] bg-[#0c0d10] p-3">
             <div>
-              <div className="text-[10px] font-bold tracking-widest text-cyan-400 uppercase">
+              <div className="text-[10px] font-semibold tracking-[0.16em] text-zinc-500 uppercase">
                 {overlays.timer.label || 'EVENT COUNTDOWN'}
               </div>
               <div
-                className={`font-mono text-4xl font-black tracking-wider tabular-nums ${
+                className={`font-mono text-4xl font-bold tracking-wider tabular-nums ${
                   timerRemaining <= overlays.timer.criticalSec
                     ? 'text-red-400'
                     : timerRemaining <= overlays.timer.warningSec
@@ -546,21 +505,21 @@ export const OverlaysPanel: React.FC<OverlaysPanelProps> = ({
                   else startTimer();
                   onSyncOutput();
                 }}
-                className={`flex items-center gap-1.5 rounded-md px-3.5 py-2 text-xs font-extrabold transition ${
+                className={`flex h-8 items-center gap-1.5 whitespace-nowrap rounded-md px-3 text-xs font-semibold transition ${
                   overlays.timer.running
-                    ? 'bg-amber-500 text-zinc-950 hover:bg-amber-400'
-                    : 'bg-emerald-600 text-white hover:bg-emerald-500'
+                    ? 'border border-white/20 bg-white/[0.14] text-white'
+                    : 'bg-zinc-100 text-zinc-950 hover:bg-white'
                 }`}
               >
                 {overlays.timer.running ? (
                   <>
                     <Pause className="h-3.5 w-3.5 fill-current" />
-                    <span>PAUSE</span>
+                    <span>Pause</span>
                   </>
                 ) : (
                   <>
                     <Play className="h-3.5 w-3.5 fill-current" />
-                    <span>START</span>
+                    <span>Start</span>
                   </>
                 )}
               </button>
@@ -570,8 +529,7 @@ export const OverlaysPanel: React.FC<OverlaysPanelProps> = ({
                   resetTimer();
                   onSyncOutput();
                 }}
-                className="flex items-center gap-1 rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-2 text-xs font-semibold text-zinc-200 hover:bg-zinc-700"
-                title="Reset to full duration"
+                className="flex h-8 items-center gap-1 rounded-md border border-white/[0.08] bg-[#191c22] px-2.5 text-xs font-medium text-zinc-300 hover:bg-[#22262e] hover:text-white"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 <span>Reset</span>
@@ -582,8 +540,7 @@ export const OverlaysPanel: React.FC<OverlaysPanelProps> = ({
                   nudgeTimer(-30);
                   onSyncOutput();
                 }}
-                className="rounded-md border border-zinc-800 bg-zinc-900 px-2 py-2 font-mono text-xs font-bold text-zinc-300 hover:bg-zinc-800"
-                title="Subtract 30 seconds live"
+                className="h-8 rounded-md border border-white/[0.07] bg-[#16191f] px-2 font-mono text-xs text-zinc-300 hover:bg-[#22262e]"
               >
                 -30s
               </button>
@@ -592,8 +549,7 @@ export const OverlaysPanel: React.FC<OverlaysPanelProps> = ({
                   nudgeTimer(60);
                   onSyncOutput();
                 }}
-                className="rounded-md border border-zinc-800 bg-zinc-900 px-2 py-2 font-mono text-xs font-bold text-zinc-300 hover:bg-zinc-800"
-                title="Add 1 minute live"
+                className="h-8 rounded-md border border-white/[0.07] bg-[#16191f] px-2 font-mono text-xs text-zinc-300 hover:bg-[#22262e]"
               >
                 +1m
               </button>
@@ -603,21 +559,20 @@ export const OverlaysPanel: React.FC<OverlaysPanelProps> = ({
                   toggleTimerVisible();
                   onSyncOutput();
                 }}
-                className={`rounded-md px-3.5 py-2 text-xs font-extrabold tracking-wide transition ${
+                className={`h-8 whitespace-nowrap rounded-md px-3 text-xs font-semibold transition ${
                   overlays.timer.enabled
-                    ? 'bg-cyan-500 text-zinc-950 ring-2 ring-cyan-400/50'
-                    : 'border border-cyan-500/40 bg-cyan-950/40 text-cyan-200 hover:bg-cyan-600 hover:text-white'
+                    ? 'bg-red-600 text-white hover:bg-red-500'
+                    : 'border border-white/[0.1] bg-[#191c22] text-zinc-200 hover:bg-[#242832]'
                 }`}
               >
-                {overlays.timer.enabled ? 'TIMER ON AIR' : 'SHOW TIMER'}
+                {overlays.timer.enabled ? 'ON AIR' : 'Show Timer'}
               </button>
             </div>
           </div>
 
-          {/* Duration Presets & Custom MM:SS */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <div className="rounded-lg border border-zinc-800 bg-zinc-950/75 p-3 space-y-2.5">
-              <div className="text-[11px] font-bold tracking-wider text-zinc-400 uppercase">Duration &amp; Presets</div>
+            <div className="rounded-lg border border-white/[0.07] bg-[#0c0d10] p-3 space-y-2.5">
+              <div className="text-[11px] font-semibold tracking-wider text-zinc-400 uppercase">Duration</div>
               <div className="grid grid-cols-5 gap-1">
                 {TIMER_PRESETS_SEC.map((p) => (
                   <button
@@ -628,10 +583,10 @@ export const OverlaysPanel: React.FC<OverlaysPanelProps> = ({
                       setCustomSec(p.sec % 60);
                       onSyncOutput();
                     }}
-                    className={`rounded border py-1 font-mono text-xs font-bold transition ${
+                    className={`rounded-md border py-1 font-mono text-xs font-medium transition ${
                       overlays.timer.durationSec === p.sec
-                        ? 'border-cyan-500 bg-cyan-500/20 text-cyan-200'
-                        : 'border-zinc-800 bg-zinc-900 text-zinc-300 hover:border-zinc-700'
+                        ? 'border-white/25 bg-white/[0.12] text-white'
+                        : 'border-white/[0.06] bg-[#16191f] text-zinc-400 hover:text-zinc-200'
                     }`}
                   >
                     {p.label}
@@ -646,25 +601,25 @@ export const OverlaysPanel: React.FC<OverlaysPanelProps> = ({
                   max={180}
                   value={customMin}
                   onChange={(e) => setCustomMin(Math.max(0, Number(e.target.value)))}
-                  className="w-16 rounded border border-zinc-700 bg-zinc-900 px-2 py-1 font-mono text-xs text-white"
+                  className="w-16 rounded-md border border-white/[0.08] bg-[#111317] px-2 py-1 font-mono text-xs text-white"
                 />
-                <span className="text-zinc-500">min</span>
+                <span className="text-zinc-500">m</span>
                 <input
                   type="number"
                   min={0}
                   max={59}
                   value={customSec}
                   onChange={(e) => setCustomSec(Math.max(0, Math.min(59, Number(e.target.value))))}
-                  className="w-16 rounded border border-zinc-700 bg-zinc-900 px-2 py-1 font-mono text-xs text-white"
+                  className="w-16 rounded-md border border-white/[0.08] bg-[#111317] px-2 py-1 font-mono text-xs text-white"
                 />
-                <span className="text-zinc-500">sec</span>
+                <span className="text-zinc-500">s</span>
                 <button
                   onClick={() => {
                     const total = Math.max(5, customMin * 60 + customSec);
                     resetTimer(total);
                     onSyncOutput();
                   }}
-                  className="ml-auto rounded bg-zinc-800 px-2.5 py-1 text-xs font-semibold text-white hover:bg-cyan-600"
+                  className="ml-auto rounded-md border border-white/[0.08] bg-[#191c22] px-2.5 py-1 text-xs font-medium text-zinc-200 hover:bg-[#242832]"
                 >
                   Set
                 </button>
@@ -672,7 +627,7 @@ export const OverlaysPanel: React.FC<OverlaysPanelProps> = ({
 
               <div className="grid grid-cols-2 gap-2 pt-1">
                 <label className="block">
-                  <span className="mb-1 block text-[10px] text-zinc-400">Label Text</span>
+                  <span className="mb-1 block text-[10px] text-zinc-500">Label</span>
                   <input
                     type="text"
                     value={overlays.timer.label}
@@ -681,11 +636,11 @@ export const OverlaysPanel: React.FC<OverlaysPanelProps> = ({
                       onSyncOutput();
                     }}
                     placeholder="PROGRAM STARTS IN"
-                    className="w-full rounded border border-zinc-700 bg-zinc-900 px-2 py-1 text-xs text-white focus:border-cyan-500 focus:outline-none"
+                    className="w-full rounded-md border border-white/[0.08] bg-[#111317] px-2 py-1 text-xs text-white focus:border-white/30 focus:outline-none"
                   />
                 </label>
                 <label className="block">
-                  <span className="mb-1 block text-[10px] text-zinc-400">Text at 00:00</span>
+                  <span className="mb-1 block text-[10px] text-zinc-500">At 00:00</span>
                   <input
                     type="text"
                     value={overlays.timer.timeUpText}
@@ -694,16 +649,15 @@ export const OverlaysPanel: React.FC<OverlaysPanelProps> = ({
                       onSyncOutput();
                     }}
                     placeholder="TIME'S UP!"
-                    className="w-full rounded border border-zinc-700 bg-zinc-900 px-2 py-1 text-xs text-white focus:border-cyan-500 focus:outline-none"
+                    className="w-full rounded-md border border-white/[0.08] bg-[#111317] px-2 py-1 text-xs text-white focus:border-white/30 focus:outline-none"
                   />
                 </label>
               </div>
             </div>
 
-            {/* Style, Position, Scale & Color Alerts */}
-            <div className="rounded-lg border border-zinc-800 bg-zinc-950/75 p-3 space-y-2.5">
+            <div className="rounded-lg border border-white/[0.07] bg-[#0c0d10] p-3 space-y-2.5">
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold tracking-wider text-zinc-400 uppercase">Style &amp; Placement</span>
+                <span className="text-[11px] font-semibold tracking-wider text-zinc-400 uppercase">Style &amp; Position</span>
                 <div className="flex items-center gap-1">
                   {ACCENTS.map((a) => (
                     <button
@@ -712,11 +666,11 @@ export const OverlaysPanel: React.FC<OverlaysPanelProps> = ({
                         setTimerConfig({ accent: a.id });
                         onSyncOutput();
                       }}
-                      title={a.label}
-                      className={`h-3.5 w-3.5 rounded-full ${a.swatch} ${
+                      title={`Output LED Accent: ${a.label}`}
+                      className={`h-3 w-3 rounded-full ${a.swatch} ${
                         overlays.timer.accent === a.id
-                          ? 'ring-2 ring-white ring-offset-1 ring-offset-zinc-950'
-                          : 'opacity-55 hover:opacity-100'
+                          ? 'ring-2 ring-white ring-offset-1 ring-offset-[#0c0d10]'
+                          : 'opacity-45 hover:opacity-90'
                       }`}
                     />
                   ))}
@@ -726,8 +680,8 @@ export const OverlaysPanel: React.FC<OverlaysPanelProps> = ({
               <div className="grid grid-cols-2 gap-1.5 text-xs">
                 {(
                   [
-                    { id: 'pill', label: 'Compact Corner Pill', x: 84, y: 12 },
-                    { id: 'stage', label: 'Big Center Stage', x: 50, y: 50 },
+                    { id: 'pill', label: 'Corner Pill', x: 84, y: 12 },
+                    { id: 'stage', label: 'Center Stage', x: 50, y: 50 },
                   ] as Array<{ id: TimerStyle; label: string; x: number; y: number }>
                 ).map((st) => (
                   <button
@@ -736,10 +690,10 @@ export const OverlaysPanel: React.FC<OverlaysPanelProps> = ({
                       setTimerConfig({ style: st.id, xPercent: st.x, yPercent: st.y });
                       onSyncOutput();
                     }}
-                    className={`rounded border py-1.5 text-[11px] font-semibold transition ${
+                    className={`rounded-md border py-1.5 text-[11px] font-medium transition ${
                       overlays.timer.style === st.id
-                        ? 'border-cyan-500 bg-cyan-500/20 text-cyan-200'
-                        : 'border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-zinc-200'
+                        ? 'border-white/25 bg-white/[0.12] text-white'
+                        : 'border-white/[0.06] bg-[#16191f] text-zinc-400 hover:text-zinc-200'
                     }`}
                   >
                     {st.label}
@@ -747,14 +701,13 @@ export const OverlaysPanel: React.FC<OverlaysPanelProps> = ({
                 ))}
               </div>
 
-              {/* Quick Position Presets */}
               <div className="grid grid-cols-5 gap-1 text-[10px]">
                 {[
-                  { label: 'Top L', x: 16, y: 12 },
-                  { label: 'Top R', x: 84, y: 12 },
-                  { label: 'Center', x: 50, y: 50 },
-                  { label: 'Bot L', x: 16, y: 86 },
-                  { label: 'Bot R', x: 84, y: 86 },
+                  { label: 'TL', x: 16, y: 12 },
+                  { label: 'TR', x: 84, y: 12 },
+                  { label: 'Mid', x: 50, y: 50 },
+                  { label: 'BL', x: 16, y: 86 },
+                  { label: 'BR', x: 84, y: 86 },
                 ].map((pos) => (
                   <button
                     key={pos.label}
@@ -762,7 +715,7 @@ export const OverlaysPanel: React.FC<OverlaysPanelProps> = ({
                       setTimerConfig({ xPercent: pos.x, yPercent: pos.y });
                       onSyncOutput();
                     }}
-                    className="rounded border border-zinc-800 bg-zinc-900 py-1 text-zinc-300 hover:border-cyan-500/60 hover:text-white"
+                    className="rounded border border-white/[0.06] bg-[#16191f] py-1 text-zinc-400 hover:text-white"
                   >
                     {pos.label}
                   </button>
@@ -771,9 +724,9 @@ export const OverlaysPanel: React.FC<OverlaysPanelProps> = ({
 
               <div className="grid grid-cols-3 gap-2 text-[10px]">
                 <label className="block">
-                  <div className="flex justify-between text-zinc-400">
+                  <div className="flex justify-between text-zinc-500">
                     <span>Scale</span>
-                    <span className="font-mono text-zinc-200">{Math.round(overlays.timer.scale * 100)}%</span>
+                    <span className="font-mono text-zinc-300">{Math.round(overlays.timer.scale * 100)}%</span>
                   </div>
                   <input
                     type="range"
@@ -785,14 +738,14 @@ export const OverlaysPanel: React.FC<OverlaysPanelProps> = ({
                       setTimerConfig({ scale: Number(e.target.value) });
                       onSyncOutput();
                     }}
-                    className="w-full accent-cyan-500"
+                    className="w-full"
                   />
                 </label>
 
                 <label className="block">
-                  <div className="flex justify-between text-zinc-400">
-                    <span>X Pos</span>
-                    <span className="font-mono text-zinc-200">{overlays.timer.xPercent}%</span>
+                  <div className="flex justify-between text-zinc-500">
+                    <span>X</span>
+                    <span className="font-mono text-zinc-300">{overlays.timer.xPercent}%</span>
                   </div>
                   <input
                     type="range"
@@ -804,14 +757,14 @@ export const OverlaysPanel: React.FC<OverlaysPanelProps> = ({
                       setTimerConfig({ xPercent: Number(e.target.value) });
                       onSyncOutput();
                     }}
-                    className="w-full accent-cyan-500"
+                    className="w-full"
                   />
                 </label>
 
                 <label className="block">
-                  <div className="flex justify-between text-zinc-400">
-                    <span>Y Pos</span>
-                    <span className="font-mono text-zinc-200">{overlays.timer.yPercent}%</span>
+                  <div className="flex justify-between text-zinc-500">
+                    <span>Y</span>
+                    <span className="font-mono text-zinc-300">{overlays.timer.yPercent}%</span>
                   </div>
                   <input
                     type="range"
@@ -823,7 +776,7 @@ export const OverlaysPanel: React.FC<OverlaysPanelProps> = ({
                       setTimerConfig({ yPercent: Number(e.target.value) });
                       onSyncOutput();
                     }}
-                    className="w-full accent-cyan-500"
+                    className="w-full"
                   />
                 </label>
               </div>
@@ -832,16 +785,15 @@ export const OverlaysPanel: React.FC<OverlaysPanelProps> = ({
         </div>
       )}
 
-      {/* SUB-TAB 3: STANDBY MOTION BACKDROP & SCHOOL LOGO BUG */}
+      {/* SUB-TAB 3: STANDBY & LOGO */}
       {subTab === 'standby-logo' && (
         <div className="flex-1 overflow-y-auto p-3 space-y-3">
-          {/* STANDBY MOTION BACKGROUND */}
-          <div className="rounded-lg border border-zinc-800 bg-zinc-950/75 p-3">
+          <div className="rounded-lg border border-white/[0.07] bg-[#0c0d10] p-3">
             <div className="flex items-center justify-between gap-2 mb-2.5">
               <div className="flex items-center gap-2">
-                <Tv className="h-4 w-4 text-sky-400" />
+                <Tv className="h-4 w-4 text-zinc-400" />
                 <div>
-                  <div className="text-xs font-bold text-zinc-100">Standby Motion Backdrop</div>
+                  <div className="text-xs font-semibold text-zinc-200">Standby Backdrop</div>
                   <div className="text-[10px] text-zinc-500">Looping video or banner between segments (F11)</div>
                 </div>
               </div>
@@ -849,9 +801,9 @@ export const OverlaysPanel: React.FC<OverlaysPanelProps> = ({
               <div className="flex items-center gap-1.5">
                 <button
                   onClick={onPickStandby}
-                  className="rounded border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-[11px] font-semibold text-zinc-200 hover:bg-zinc-700"
+                  className="rounded-md border border-white/[0.08] bg-[#191c22] px-2.5 py-1 text-[11px] font-medium text-zinc-200 hover:bg-[#242832]"
                 >
-                  {overlays.standby.filePath ? 'Change' : 'Select File'}
+                  {overlays.standby.filePath ? 'Change' : 'Select'}
                 </button>
                 <button
                   onClick={() => {
@@ -859,20 +811,20 @@ export const OverlaysPanel: React.FC<OverlaysPanelProps> = ({
                     onSyncOutput();
                   }}
                   disabled={!overlays.standby.filePath}
-                  className={`rounded px-2.5 py-1 text-[11px] font-bold transition disabled:opacity-35 ${
+                  className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition disabled:opacity-35 ${
                     overlays.standby.enabled
-                      ? 'bg-sky-500 text-zinc-950 ring-2 ring-sky-400/50'
-                      : 'bg-zinc-800 text-zinc-200 hover:bg-sky-600 hover:text-white'
+                      ? 'bg-red-600 text-white'
+                      : 'bg-zinc-100 text-zinc-950 hover:bg-white'
                   }`}
                 >
-                  {overlays.standby.enabled ? 'STANDBY ON' : 'SHOW STANDBY'}
+                  {overlays.standby.enabled ? 'ON AIR' : 'Show'}
                 </button>
               </div>
             </div>
 
             {overlays.standby.filePath ? (
-              <div className="flex items-center gap-3 rounded-md border border-zinc-800 bg-zinc-900/70 p-2">
-                <div className="relative h-12 w-20 shrink-0 overflow-hidden rounded border border-zinc-700 bg-black">
+              <div className="flex items-center gap-3 rounded-md border border-white/[0.06] bg-[#111317] p-2">
+                <div className="relative h-12 w-20 shrink-0 overflow-hidden rounded border border-white/[0.08] bg-black">
                   {overlays.standby.mediaKind === 'video' ? (
                     <video
                       src={buildMediaUrl(overlays.standby.filePath)}
@@ -892,20 +844,19 @@ export const OverlaysPanel: React.FC<OverlaysPanelProps> = ({
                 </div>
                 <div className="min-w-0 flex-1 space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="truncate text-xs font-semibold text-zinc-200">{overlays.standby.label}</span>
+                    <span className="truncate text-xs font-medium text-zinc-200">{overlays.standby.label}</span>
                     <button
                       onClick={() => {
                         setStandbyConfig({ enabled: false, filePath: null, mediaKind: null, label: '' });
                         onSyncOutput();
                       }}
                       className="text-zinc-500 hover:text-red-400"
-                      title="Clear Standby Backdrop"
                     >
                       <X className="h-3.5 w-3.5" />
                     </button>
                   </div>
                   <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                    <label className="flex items-center gap-1.5 text-zinc-300 cursor-pointer">
+                    <label className="flex items-center gap-1.5 text-zinc-400 cursor-pointer">
                       <input
                         type="checkbox"
                         checked={overlays.standby.showWhenBlank}
@@ -913,9 +864,9 @@ export const OverlaysPanel: React.FC<OverlaysPanelProps> = ({
                           setStandbyConfig({ showWhenBlank: e.target.checked });
                           onSyncOutput();
                         }}
-                        className="accent-sky-500"
+                        className="accent-zinc-200"
                       />
-                      <span>Auto-show when Program is blank</span>
+                      <span>Auto-show when blank</span>
                     </label>
                     <div className="flex items-center gap-1">
                       {(['cover', 'contain', 'stretch'] as ScaleMode[]).map((sm) => (
@@ -925,10 +876,10 @@ export const OverlaysPanel: React.FC<OverlaysPanelProps> = ({
                             setStandbyConfig({ scaleMode: sm });
                             onSyncOutput();
                           }}
-                          className={`rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase ${
+                          className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${
                             overlays.standby.scaleMode === sm
-                              ? 'bg-sky-500/25 text-sky-200 border border-sky-500/50'
-                              : 'bg-zinc-950 text-zinc-500 border border-zinc-800'
+                              ? 'bg-white/[0.14] text-white'
+                              : 'bg-[#0a0b0d] text-zinc-500 hover:text-zinc-300'
                           }`}
                         >
                           {sm === 'contain' ? 'Fit' : sm === 'cover' ? 'Fill' : 'Stretch'}
@@ -939,28 +890,27 @@ export const OverlaysPanel: React.FC<OverlaysPanelProps> = ({
                 </div>
               </div>
             ) : (
-              <div className="rounded border border-dashed border-zinc-800 py-2.5 text-center text-[11px] text-zinc-500">
-                Pick a looping `.mp4` motion background or `.png/.jpg` school banner to show between segments.
+              <div className="rounded-md border border-dashed border-white/[0.08] py-2.5 text-center text-[11px] text-zinc-500">
+                Select a looping .mp4 motion backdrop or .png/.jpg banner.
               </div>
             )}
           </div>
 
-          {/* SCHOOL / EVENT LOGO BUG OVERLAY */}
-          <div className="rounded-lg border border-zinc-800 bg-zinc-950/75 p-3">
+          <div className="rounded-lg border border-white/[0.07] bg-[#0c0d10] p-3">
             <div className="flex items-center justify-between gap-2 mb-2.5">
               <div className="flex items-center gap-2">
-                <ImageIcon className="h-4 w-4 text-emerald-400" />
+                <ImageIcon className="h-4 w-4 text-zinc-400" />
                 <div>
-                  <div className="text-xs font-bold text-zinc-100">School / Event Logo Bug</div>
+                  <div className="text-xs font-semibold text-zinc-200">Corner Logo Bug</div>
                   <div className="text-[10px] text-zinc-500">Persistent transparent PNG corner watermark</div>
                 </div>
               </div>
               <div className="flex items-center gap-1.5">
                 <button
                   onClick={onPickLogo}
-                  className="rounded border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-[11px] font-semibold text-zinc-200 hover:bg-zinc-700"
+                  className="rounded-md border border-white/[0.08] bg-[#191c22] px-2.5 py-1 text-[11px] font-medium text-zinc-200 hover:bg-[#242832]"
                 >
-                  {overlays.logo.filePath ? 'Change Logo' : 'Select PNG'}
+                  {overlays.logo.filePath ? 'Change' : 'Select PNG'}
                 </button>
                 <button
                   onClick={() => {
@@ -968,20 +918,20 @@ export const OverlaysPanel: React.FC<OverlaysPanelProps> = ({
                     onSyncOutput();
                   }}
                   disabled={!overlays.logo.filePath}
-                  className={`rounded px-2.5 py-1 text-[11px] font-bold transition disabled:opacity-35 ${
+                  className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition disabled:opacity-35 ${
                     overlays.logo.enabled
-                      ? 'bg-emerald-500 text-zinc-950 ring-2 ring-emerald-400/50'
-                      : 'bg-zinc-800 text-zinc-200 hover:bg-emerald-600 hover:text-white'
+                      ? 'bg-red-600 text-white'
+                      : 'bg-zinc-100 text-zinc-950 hover:bg-white'
                   }`}
                 >
-                  {overlays.logo.enabled ? 'LOGO ON AIR' : 'SHOW LOGO'}
+                  {overlays.logo.enabled ? 'ON AIR' : 'Show'}
                 </button>
               </div>
             </div>
 
             {overlays.logo.filePath && (
-              <div className="grid grid-cols-[72px_1fr] gap-3 items-center rounded-md border border-zinc-800 bg-zinc-900/70 p-2.5">
-                <div className="relative flex h-16 w-16 items-center justify-center rounded border border-zinc-700 bg-zinc-950 p-1.5">
+              <div className="grid grid-cols-[68px_1fr] gap-3 items-center rounded-md border border-white/[0.06] bg-[#111317] p-2.5">
+                <div className="relative flex h-16 w-16 items-center justify-center rounded border border-white/[0.08] bg-black p-1.5">
                   <img
                     src={buildMediaUrl(overlays.logo.filePath)}
                     alt="Logo"
@@ -993,7 +943,6 @@ export const OverlaysPanel: React.FC<OverlaysPanelProps> = ({
                       onSyncOutput();
                     }}
                     className="absolute -right-1.5 -top-1.5 rounded-full bg-zinc-800 p-0.5 text-zinc-400 hover:text-red-400"
-                    title="Remove Logo"
                   >
                     <X className="h-3 w-3" />
                   </button>
@@ -1001,14 +950,14 @@ export const OverlaysPanel: React.FC<OverlaysPanelProps> = ({
 
                 <div className="space-y-2 text-[11px]">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-zinc-400">Corner:</span>
+                    <span className="text-zinc-500">Corner</span>
                     <div className="grid grid-cols-4 gap-1">
                       {(
                         [
-                          { id: 'top-left', label: 'Top L' },
-                          { id: 'top-right', label: 'Top R' },
-                          { id: 'bottom-left', label: 'Bot L' },
-                          { id: 'bottom-right', label: 'Bot R' },
+                          { id: 'top-left', label: 'TL' },
+                          { id: 'top-right', label: 'TR' },
+                          { id: 'bottom-left', label: 'BL' },
+                          { id: 'bottom-right', label: 'BR' },
                         ] as Array<{ id: LogoPosition; label: string }>
                       ).map((pos) => (
                         <button
@@ -1017,10 +966,10 @@ export const OverlaysPanel: React.FC<OverlaysPanelProps> = ({
                             setLogoOverlay({ position: pos.id });
                             onSyncOutput();
                           }}
-                          className={`rounded border px-2 py-0.5 text-[10px] font-semibold ${
+                          className={`rounded border px-2 py-0.5 text-[10px] font-medium ${
                             overlays.logo.position === pos.id
-                              ? 'border-emerald-500 bg-emerald-500/20 text-emerald-200'
-                              : 'border-zinc-800 bg-zinc-950 text-zinc-400'
+                              ? 'border-white/25 bg-white/[0.14] text-white'
+                              : 'border-white/[0.06] bg-[#0a0b0d] text-zinc-400'
                           }`}
                         >
                           {pos.label}
@@ -1031,9 +980,9 @@ export const OverlaysPanel: React.FC<OverlaysPanelProps> = ({
 
                   <div className="grid grid-cols-2 gap-3">
                     <label className="block">
-                      <div className="flex justify-between text-[10px] text-zinc-400">
+                      <div className="flex justify-between text-[10px] text-zinc-500">
                         <span>Size</span>
-                        <span className="font-mono text-zinc-200">{overlays.logo.sizePercent}%</span>
+                        <span className="font-mono text-zinc-300">{overlays.logo.sizePercent}%</span>
                       </div>
                       <input
                         type="range"
@@ -1045,14 +994,14 @@ export const OverlaysPanel: React.FC<OverlaysPanelProps> = ({
                           setLogoOverlay({ sizePercent: Number(e.target.value) });
                           onSyncOutput();
                         }}
-                        className="w-full accent-emerald-500"
+                        className="w-full"
                       />
                     </label>
 
                     <label className="block">
-                      <div className="flex justify-between text-[10px] text-zinc-400">
+                      <div className="flex justify-between text-[10px] text-zinc-500">
                         <span>Opacity</span>
-                        <span className="font-mono text-zinc-200">{Math.round(overlays.logo.opacity * 100)}%</span>
+                        <span className="font-mono text-zinc-300">{Math.round(overlays.logo.opacity * 100)}%</span>
                       </div>
                       <input
                         type="range"
@@ -1064,7 +1013,7 @@ export const OverlaysPanel: React.FC<OverlaysPanelProps> = ({
                           setLogoOverlay({ opacity: Number(e.target.value) });
                           onSyncOutput();
                         }}
-                        className="w-full accent-emerald-500"
+                        className="w-full"
                       />
                     </label>
                   </div>
@@ -1075,16 +1024,13 @@ export const OverlaysPanel: React.FC<OverlaysPanelProps> = ({
         </div>
       )}
 
-      {/* SUB-TAB 4: ANIMATED LOWER-THIRD TITLE CARDS */}
+      {/* SUB-TAB 4: LOWER-THIRDS */}
       {subTab === 'lower-third' && (
         <div className="flex-1 overflow-y-auto p-3 space-y-2.5">
           <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <MessageSquareText className="h-4 w-4 text-amber-400" />
-              <div>
-                <div className="text-xs font-bold text-zinc-100">Animated Lower-Thirds</div>
-                <div className="text-[10px] text-zinc-500">Speaker names &amp; segment titles over live video/slides</div>
-              </div>
+            <div>
+              <div className="text-xs font-semibold text-zinc-200">Lower-Third Presets</div>
+              <div className="text-[10px] text-zinc-500">Speaker titles and segment cards</div>
             </div>
             {overlays.lowerThird.enabled && (
               <button
@@ -1092,28 +1038,28 @@ export const OverlaysPanel: React.FC<OverlaysPanelProps> = ({
                   hideLowerThird();
                   onSyncOutput();
                 }}
-                className="rounded bg-red-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-red-500"
+                className="rounded-md bg-red-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-red-500"
               >
-                HIDE L3
+                Hide L3
               </button>
             )}
           </div>
 
-          <form onSubmit={handleAddPreset} className="space-y-2 rounded-md border border-zinc-800 bg-zinc-950/75 p-2.5">
+          <form onSubmit={handleAddPreset} className="space-y-2 rounded-lg border border-white/[0.07] bg-[#0c0d10] p-2.5">
             <div className="grid grid-cols-2 gap-1.5">
               <input
                 type="text"
                 value={newTitle}
                 onChange={(e) => setNewTitle(e.target.value)}
-                placeholder="Speaker / Title (e.g. Dr. Maria Santos)"
-                className="rounded border border-zinc-700 bg-zinc-900 px-2 py-1 text-xs text-white focus:border-amber-500 focus:outline-none"
+                placeholder="Speaker / Title"
+                className="rounded-md border border-white/[0.08] bg-[#111317] px-2 py-1 text-xs text-white focus:border-white/30 focus:outline-none"
               />
               <input
                 type="text"
                 value={newSubtitle}
                 onChange={(e) => setNewSubtitle(e.target.value)}
-                placeholder="Subtitle (e.g. School Principal)"
-                className="rounded border border-zinc-700 bg-zinc-900 px-2 py-1 text-xs text-white focus:border-amber-500 focus:outline-none"
+                placeholder="Subtitle / Role"
+                className="rounded-md border border-white/[0.08] bg-[#111317] px-2 py-1 text-xs text-white focus:border-white/30 focus:outline-none"
               />
             </div>
             <div className="flex items-center justify-between gap-2">
@@ -1124,21 +1070,21 @@ export const OverlaysPanel: React.FC<OverlaysPanelProps> = ({
                       key={a.id}
                       type="button"
                       onClick={() => setNewAccent(a.id)}
-                      title={a.label}
-                      className={`h-4 w-4 rounded-full ${a.swatch} transition ${
+                      title={`Output Accent: ${a.label}`}
+                      className={`h-3.5 w-3.5 rounded-full ${a.swatch} transition ${
                         newAccent === a.id
-                          ? 'ring-2 ring-white ring-offset-1 ring-offset-zinc-950 scale-110'
-                          : 'opacity-60 hover:opacity-100'
+                          ? 'ring-2 ring-white ring-offset-1 ring-offset-[#0c0d10]'
+                          : 'opacity-45 hover:opacity-90'
                       }`}
                     />
                   ))}
                 </div>
-                <div className="flex rounded border border-zinc-800 bg-zinc-900 p-0.5 text-[10px]">
+                <div className="flex rounded-md border border-white/[0.07] bg-[#111317] p-0.5 text-[10px]">
                   <button
                     type="button"
                     onClick={() => setNewStyle('bar')}
-                    className={`rounded px-2 py-0.5 font-semibold ${
-                      newStyle === 'bar' ? 'bg-zinc-700 text-white' : 'text-zinc-500'
+                    className={`rounded px-2 py-0.5 font-medium ${
+                      newStyle === 'bar' ? 'bg-white/[0.14] text-white' : 'text-zinc-500'
                     }`}
                   >
                     Bar
@@ -1146,8 +1092,8 @@ export const OverlaysPanel: React.FC<OverlaysPanelProps> = ({
                   <button
                     type="button"
                     onClick={() => setNewStyle('pill')}
-                    className={`rounded px-2 py-0.5 font-semibold ${
-                      newStyle === 'pill' ? 'bg-zinc-700 text-white' : 'text-zinc-500'
+                    className={`rounded px-2 py-0.5 font-medium ${
+                      newStyle === 'pill' ? 'bg-white/[0.14] text-white' : 'text-zinc-500'
                     }`}
                   >
                     Pill
@@ -1158,41 +1104,41 @@ export const OverlaysPanel: React.FC<OverlaysPanelProps> = ({
               <button
                 type="submit"
                 disabled={!newTitle.trim()}
-                className="flex items-center gap-1 rounded bg-amber-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-amber-500 disabled:opacity-40"
+                className="flex items-center gap-1 rounded-md bg-zinc-100 px-2.5 py-1 text-[11px] font-semibold text-zinc-950 hover:bg-white disabled:opacity-35"
               >
                 <Plus className="h-3 w-3" />
-                <span>Add Preset</span>
+                <span>Add</span>
               </button>
             </div>
           </form>
 
           <div className="space-y-1.5">
             {overlays.lowerThird.presets.length === 0 ? (
-              <div className="py-3 text-center text-[11px] text-zinc-500">
-                <Layers className="mx-auto mb-1 h-4 w-4 opacity-40" />
-                No lower-third presets yet. Add your speakers above!
+              <div className="py-4 text-center text-[11px] text-zinc-500">
+                <Layers className="mx-auto mb-1 h-4 w-4 opacity-35" />
+                No lower-third presets yet.
               </div>
             ) : (
               overlays.lowerThird.presets.map((preset) => {
                 const isShowing =
                   overlays.lowerThird.enabled && overlays.lowerThird.activePresetId === preset.id;
-                const accentSwatch = ACCENTS.find((a) => a.id === preset.accent)?.swatch ?? 'bg-emerald-400';
+                const accentSwatch = ACCENTS.find((a) => a.id === preset.accent)?.swatch ?? 'bg-zinc-400';
 
                 return (
                   <div
                     key={preset.id}
                     className={`flex items-center justify-between gap-2 rounded-md border px-2.5 py-2 transition ${
                       isShowing
-                        ? 'border-amber-500/80 bg-amber-950/35'
-                        : 'border-zinc-800 bg-zinc-900/60 hover:border-zinc-700'
+                        ? 'border-red-500/40 bg-white/[0.06]'
+                        : 'border-white/[0.06] bg-[#0c0d10] hover:border-white/[0.12]'
                     }`}
                   >
                     <div className="flex items-center gap-2 min-w-0">
-                      <span className={`h-6 w-1 shrink-0 rounded-full ${accentSwatch}`} />
+                      <span className={`h-5 w-1 shrink-0 rounded-full ${accentSwatch}`} />
                       <div className="min-w-0">
-                        <div className="truncate text-xs font-bold text-white">{preset.title}</div>
+                        <div className="truncate text-xs font-medium text-zinc-100">{preset.title}</div>
                         {preset.subtitle && (
-                          <div className="truncate text-[10px] text-zinc-400">{preset.subtitle}</div>
+                          <div className="truncate text-[10px] text-zinc-500">{preset.subtitle}</div>
                         )}
                       </div>
                     </div>
@@ -1204,14 +1150,13 @@ export const OverlaysPanel: React.FC<OverlaysPanelProps> = ({
                           else showLowerThirdPreset(preset.id);
                           onSyncOutput();
                         }}
-                        className={`flex items-center gap-1 rounded px-2.5 py-1 text-[11px] font-bold transition ${
+                        className={`rounded-md px-2.5 py-1 text-[10px] font-semibold transition ${
                           isShowing
-                            ? 'bg-amber-500 text-zinc-950'
-                            : 'bg-zinc-800 text-zinc-200 hover:bg-amber-600 hover:text-white'
+                            ? 'bg-red-600 text-white'
+                            : 'border border-white/[0.08] bg-[#191c22] text-zinc-200 hover:bg-[#242832]'
                         }`}
                       >
-                        <Sparkles className="h-3 w-3" />
-                        <span>{isShowing ? 'ON AIR' : 'SHOW'}</span>
+                        {isShowing ? 'ON AIR' : 'Show'}
                       </button>
                       <button
                         onClick={() => {

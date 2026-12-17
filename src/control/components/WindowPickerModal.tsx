@@ -39,14 +39,14 @@ export const WindowPickerModal: React.FC<WindowPickerModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs">
-      <div className="flex max-h-[82vh] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-zinc-700 bg-zinc-900 shadow-2xl">
+      <div className="flex max-h-[82vh] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-white/[0.12] bg-[#111317] shadow-2xl">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-zinc-800 px-5 py-3.5">
+        <div className="flex items-center justify-between border-b border-white/[0.07] bg-[#13161b] px-5 py-3.5">
           <div className="flex items-center gap-2">
-            <AppWindow className="h-4 w-4 text-cyan-400" />
+            <AppWindow className="h-4 w-4 text-zinc-400" />
             <div>
-              <h3 className="text-sm font-bold text-white">{title}</h3>
-              <p className="text-[11px] text-zinc-400">
+              <h3 className="text-sm font-semibold text-white">{title}</h3>
+              <p className="text-[11px] text-zinc-500">
                 Keep the chosen Chrome/App window open (not minimized) behind StageDesk so it streams live to Display 2.
               </p>
             </div>
@@ -55,25 +55,25 @@ export const WindowPickerModal: React.FC<WindowPickerModalProps> = ({
             <button
               onClick={() => void loadWindows()}
               disabled={loading}
-              className="flex items-center gap-1 rounded border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-xs font-semibold text-zinc-200 hover:bg-zinc-700 disabled:opacity-40"
+              className="flex items-center gap-1 rounded-md border border-white/[0.08] bg-[#191c22] px-2.5 py-1 text-xs font-medium text-zinc-200 hover:bg-[#242832] disabled:opacity-40"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
               <span>Refresh</span>
             </button>
-            <button onClick={onClose} className="rounded p-1 text-zinc-400 hover:bg-zinc-800 hover:text-white">
+            <button onClick={onClose} className="rounded p-1 text-zinc-400 hover:bg-white/[0.08] hover:text-white">
               <X className="h-4 w-4" />
             </button>
           </div>
         </div>
 
         {/* Chrome Tab-Bar Crop Option */}
-        <div className="flex items-center justify-between border-b border-zinc-800 bg-zinc-950/70 px-5 py-2.5 text-xs">
-          <label className="flex items-center gap-2 text-zinc-200 cursor-pointer">
+        <div className="flex items-center justify-between border-b border-white/[0.06] bg-[#0c0d10] px-5 py-2.5 text-xs">
+          <label className="flex items-center gap-2 text-zinc-300 cursor-pointer">
             <input
               type="checkbox"
               checked={hideChromeBar}
               onChange={(e) => setHideChromeBar(e.target.checked)}
-              className="accent-cyan-400"
+              className="accent-zinc-200"
             />
             <span>Auto-crop top 11% for browsers (hides Google Chrome tabs &amp; address bar on LED wall)</span>
           </label>
@@ -84,12 +84,12 @@ export const WindowPickerModal: React.FC<WindowPickerModalProps> = ({
         <div className="flex-1 overflow-y-auto p-4">
           {loading ? (
             <div className="flex h-48 flex-col items-center justify-center gap-2 text-zinc-400">
-              <Loader2 className="h-6 w-6 animate-spin text-cyan-400" />
+              <Loader2 className="h-5 w-5 animate-spin text-zinc-300" />
               <span className="text-xs">Scanning open windows...</span>
             </div>
           ) : windows.length === 0 ? (
             <div className="flex h-48 flex-col items-center justify-center gap-2 text-center text-zinc-500">
-              <AppWindow className="h-8 w-8 opacity-40" />
+              <AppWindow className="h-7 w-7 opacity-35" />
               <p className="text-xs font-medium text-zinc-400">No capturable windows found</p>
               <p className="text-[11px]">Open Google Chrome (un-minimized) and click Refresh.</p>
             </div>
@@ -99,7 +99,7 @@ export const WindowPickerModal: React.FC<WindowPickerModalProps> = ({
                 <button
                   key={win.id}
                   onClick={() => onSelect(win, win.isBrowser && hideChromeBar)}
-                  className="group flex flex-col overflow-hidden rounded-lg border border-zinc-800 bg-zinc-950 text-left transition hover:border-cyan-400 hover:ring-1 hover:ring-cyan-400/50"
+                  className="group flex flex-col overflow-hidden rounded-lg border border-white/[0.08] bg-[#0c0d10] text-left transition hover:border-white/35"
                 >
                   <div className="relative aspect-video w-full bg-black overflow-hidden">
                     <img
@@ -108,13 +108,13 @@ export const WindowPickerModal: React.FC<WindowPickerModalProps> = ({
                       className="h-full w-full object-contain"
                     />
                     {win.isBrowser && (
-                      <span className="absolute left-1.5 top-1.5 flex items-center gap-1 rounded bg-cyan-500/90 px-1.5 py-0.5 text-[10px] font-bold text-zinc-950">
+                      <span className="absolute left-1.5 top-1.5 flex items-center gap-1 rounded bg-black/80 border border-white/15 px-1.5 py-0.5 text-[9px] font-semibold text-zinc-200">
                         <Globe className="h-2.5 w-2.5" />
                         BROWSER
                       </span>
                     )}
                   </div>
-                  <div className="truncate px-2.5 py-2 text-xs font-semibold text-zinc-200 group-hover:text-white">
+                  <div className="truncate px-2.5 py-2 text-xs font-medium text-zinc-300 group-hover:text-white">
                     {win.name}
                   </div>
                 </button>

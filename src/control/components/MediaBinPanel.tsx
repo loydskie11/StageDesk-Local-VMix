@@ -29,22 +29,23 @@ interface MediaBinPanelProps {
 }
 
 function MediaIcon({ type }: { type: MediaType }) {
+  const cls = 'h-3.5 w-3.5 shrink-0 text-zinc-400';
   switch (type) {
     case 'ppt':
-      return <Presentation className="h-4 w-4 shrink-0 text-amber-400" />;
+      return <Presentation className={cls} />;
     case 'pdf':
-      return <FileText className="h-4 w-4 shrink-0 text-rose-400" />;
+      return <FileText className={cls} />;
     case 'image':
-      return <ImageIcon className="h-4 w-4 shrink-0 text-violet-400" />;
+      return <ImageIcon className={cls} />;
     case 'slideshow':
-      return <Images className="h-4 w-4 shrink-0 text-violet-300" />;
+      return <Images className={cls} />;
     case 'window-capture':
-      return <AppWindow className="h-4 w-4 shrink-0 text-cyan-400" />;
+      return <AppWindow className={cls} />;
     case 'web-url':
-      return <Globe className="h-4 w-4 shrink-0 text-cyan-300" />;
+      return <Globe className={cls} />;
     case 'video':
     default:
-      return <Film className="h-4 w-4 shrink-0 text-sky-400" />;
+      return <Film className={cls} />;
   }
 }
 
@@ -97,57 +98,54 @@ export const MediaBinPanel: React.FC<MediaBinPanelProps> = ({
       onDrop={handleDrop}
       className={`flex h-full flex-col overflow-hidden rounded-lg border transition ${
         draggingOver
-          ? 'border-emerald-400 bg-emerald-950/30 ring-2 ring-emerald-400/40'
-          : 'border-zinc-800 bg-zinc-900/80'
+          ? 'border-white/35 bg-white/[0.04]'
+          : 'border-white/[0.08] bg-[#111317]'
       }`}
     >
-      {/* Header */}
-      <div className="flex flex-col gap-1.5 border-b border-zinc-800 px-3 py-2">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-xs font-bold tracking-wider text-zinc-200 uppercase">Media Bin</h2>
-            <p className="text-[10px] text-zinc-500">AVP, PPT, PDF, Images &amp; Browser</p>
-          </div>
-          <button
-            onClick={onImportClick}
-            className="flex items-center gap-1 rounded bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-500"
-          >
-            <FolderPlus className="h-3.5 w-3.5" />
-            <span>Import</span>
-          </button>
-        </div>
+      {/* Clean Single-Line Header */}
+      <div className="flex h-10 shrink-0 items-center justify-between gap-2 border-b border-white/[0.06] bg-[#13161b] px-3">
+        <h2 className="whitespace-nowrap text-[11px] font-bold tracking-[0.12em] text-zinc-300 uppercase">
+          Media Bin
+        </h2>
+        <button
+          onClick={onImportClick}
+          className="flex h-6 items-center gap-1 whitespace-nowrap rounded-md bg-zinc-100 px-2.5 text-[11px] font-semibold text-zinc-950 hover:bg-white transition"
+        >
+          <FolderPlus className="h-3 w-3" />
+          <span>Import</span>
+        </button>
+      </div>
 
-        {/* Phase 2/3 Quick Live Input Creators */}
-        <div className="grid grid-cols-3 gap-1">
-          <button
-            onClick={onOpenWindowPicker}
-            className="flex items-center justify-center gap-1 rounded border border-cyan-500/35 bg-cyan-950/40 py-1 text-[10px] font-semibold text-cyan-200 hover:bg-cyan-600/30"
-            title="Capture live Google Chrome or any open app window"
-          >
-            <AppWindow className="h-3 w-3" />
-            <span>+ Chrome</span>
-          </button>
-          <button
-            onClick={onOpenWebUrlModal}
-            className="flex items-center justify-center gap-1 rounded border border-cyan-500/30 bg-zinc-950 py-1 text-[10px] font-semibold text-cyan-300 hover:bg-zinc-800"
-            title="Add a Built-in Web URL cue (Wheel of Names, Canva, Slido)"
-          >
-            <Globe className="h-3 w-3" />
-            <span>+ Web URL</span>
-          </button>
-          <button
-            onClick={onCreateSlideshowClick}
-            className="flex items-center justify-center gap-1 rounded border border-zinc-800 bg-zinc-950 py-1 text-[10px] font-semibold text-violet-300 hover:bg-zinc-800"
-            title="Bundle multiple images into a slideshow deck"
-          >
-            <Images className="h-3 w-3" />
-            <span>+ Deck</span>
-          </button>
-        </div>
+      {/* Quick Source Creators */}
+      <div className="grid grid-cols-3 gap-1 border-b border-white/[0.06] bg-[#0e1014] px-2 py-1.5">
+        <button
+          onClick={onOpenWindowPicker}
+          className="flex h-6 items-center justify-center gap-1 whitespace-nowrap rounded-md border border-white/[0.07] bg-[#181b21] text-[10px] font-medium text-zinc-300 hover:bg-[#22262e] hover:text-white transition"
+          title="Capture live Google Chrome or any open app window"
+        >
+          <AppWindow className="h-3 w-3 text-zinc-400" />
+          <span>Chrome</span>
+        </button>
+        <button
+          onClick={onOpenWebUrlModal}
+          className="flex h-6 items-center justify-center gap-1 whitespace-nowrap rounded-md border border-white/[0.07] bg-[#181b21] text-[10px] font-medium text-zinc-300 hover:bg-[#22262e] hover:text-white transition"
+          title="Add a Built-in Web URL cue"
+        >
+          <Globe className="h-3 w-3 text-zinc-400" />
+          <span>Web URL</span>
+        </button>
+        <button
+          onClick={onCreateSlideshowClick}
+          className="flex h-6 items-center justify-center gap-1 whitespace-nowrap rounded-md border border-white/[0.07] bg-[#181b21] text-[10px] font-medium text-zinc-300 hover:bg-[#22262e] hover:text-white transition"
+          title="Bundle multiple images into a slideshow deck"
+        >
+          <Images className="h-3 w-3 text-zinc-400" />
+          <span>Deck</span>
+        </button>
       </div>
 
       {/* Filter Tabs */}
-      <div className="grid grid-cols-6 gap-0.5 border-b border-zinc-800 bg-zinc-950/60 px-1.5 py-1 text-[10px]">
+      <div className="grid grid-cols-6 gap-0.5 border-b border-white/[0.06] bg-[#0a0b0d] px-1.5 py-1 text-[10px]">
         {(
           [
             { id: 'all', label: 'All' },
@@ -161,8 +159,8 @@ export const MediaBinPanel: React.FC<MediaBinPanelProps> = ({
           <button
             key={tab.id}
             onClick={() => setFilter(tab.id)}
-            className={`rounded py-1 font-semibold transition ${
-              filter === tab.id ? 'bg-zinc-800 text-white' : 'text-zinc-500 hover:text-zinc-300'
+            className={`rounded py-1 font-medium transition ${
+              filter === tab.id ? 'bg-white/[0.12] text-white' : 'text-zinc-500 hover:text-zinc-300'
             }`}
           >
             {tab.label}
@@ -171,13 +169,13 @@ export const MediaBinPanel: React.FC<MediaBinPanelProps> = ({
       </div>
 
       {/* Media List */}
-      <div className="flex-1 overflow-y-auto p-2 space-y-1.5">
+      <div className="flex-1 overflow-y-auto p-1.5 space-y-1">
         {filtered.length === 0 ? (
-          <div className="flex h-full flex-col items-center justify-center rounded-lg border border-dashed border-zinc-800 p-4 text-center text-zinc-500">
-            <Upload className="h-7 w-7 mb-2 opacity-40" />
-            <p className="text-xs font-medium text-zinc-400">Drag &amp; drop media here</p>
+          <div className="flex h-full flex-col items-center justify-center rounded-md border border-dashed border-white/[0.08] p-4 text-center text-zinc-500">
+            <Upload className="h-6 w-6 mb-2 opacity-35" />
+            <p className="text-xs font-medium text-zinc-400">Drop media files here</p>
             <p className="mt-1 text-[10px] text-zinc-500">
-              .mp4, .pptx, .pdf, .png/.jpg, .mp3 — or click <strong>+ Chrome</strong> / <strong>+ Web URL</strong> above
+              .mp4, .pptx, .pdf, .png/.jpg, .mp3
             </p>
           </div>
         ) : (
@@ -189,41 +187,39 @@ export const MediaBinPanel: React.FC<MediaBinPanelProps> = ({
               <div
                 key={item.id}
                 onClick={() => loadPreviewFromMedia(item.id)}
-                className={`group flex items-center gap-2 rounded-md border px-2 py-2 transition cursor-pointer ${
+                className={`group relative flex items-center gap-2 rounded-md border px-2 py-1.5 transition cursor-pointer ${
                   isLive
-                    ? 'border-red-500/70 bg-red-950/30'
+                    ? 'border-red-500/35 bg-white/[0.06]'
                     : isPreview
-                      ? 'border-emerald-500/60 bg-emerald-950/25'
-                      : 'border-zinc-800 bg-zinc-950/60 hover:border-zinc-700 hover:bg-zinc-900'
+                      ? 'border-emerald-500/35 bg-white/[0.04]'
+                      : 'border-transparent hover:border-white/[0.07] hover:bg-white/[0.03]'
                 }`}
               >
                 <MediaIcon type={item.type} />
 
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-xs font-semibold text-zinc-100" title={item.filePath}>
+                  <div className="truncate text-xs font-medium text-zinc-200" title={item.filePath}>
                     {item.name}
                   </div>
                   <div className="mt-0.5 flex items-center gap-1.5 text-[10px] text-zinc-500">
                     {item.type === 'video' && (
-                      <span>{item.duration ? formatTimecode(item.duration) : 'AVP Video'}</span>
+                      <span className="font-mono">{item.duration ? formatTimecode(item.duration) : 'AVP'}</span>
                     )}
-                    {item.type === 'image' && <span>Still Graphic</span>}
-                    {item.type === 'window-capture' && (
-                      <span className="truncate text-cyan-400">Live Window Capture</span>
-                    )}
+                    {item.type === 'image' && <span>Image</span>}
+                    {item.type === 'window-capture' && <span className="truncate">Live Window</span>}
                     {item.type === 'web-url' && (
-                      <span className="truncate text-cyan-300">{item.webUrl?.replace(/^https?:\/\//i, '')}</span>
+                      <span className="truncate">{item.webUrl?.replace(/^https?:\/\//i, '')}</span>
                     )}
                     {(item.type === 'ppt' || item.type === 'pdf') && item.exportStatus === 'exporting' && (
-                      <span className="inline-flex items-center gap-1 text-amber-300">
+                      <span className="inline-flex items-center gap-1 text-zinc-300">
                         <Loader2 className="h-2.5 w-2.5 animate-spin" />
-                        Rendering {item.exportProgress?.current ?? 0}/{item.exportProgress?.total ?? '?'}
+                        {item.exportProgress?.current ?? 0}/{item.exportProgress?.total ?? '?'}
                       </span>
                     )}
                     {(item.type === 'ppt' || item.type === 'pdf' || item.type === 'slideshow') &&
                       item.exportStatus === 'ready' && (
-                        <span>
-                          {item.slideCount} {item.type === 'pdf' ? 'pages' : 'slides'} • #{item.lastSlideIndex ?? 1}
+                        <span className="font-mono">
+                          {item.slideCount} {item.type === 'pdf' ? 'pg' : 'sl'}
                         </span>
                       )}
                     {(item.missing || item.warning || item.exportStatus === 'error') && (
@@ -232,22 +228,22 @@ export const MediaBinPanel: React.FC<MediaBinPanelProps> = ({
                         title={item.missing ? 'File missing from disk' : item.warning || item.exportError}
                       >
                         <AlertTriangle className="h-2.5 w-2.5" />
-                        {item.missing ? 'Missing' : 'Check'}
+                        {item.missing ? 'Missing' : 'Warn'}
                       </span>
                     )}
                   </div>
                 </div>
 
                 {/* Quick Action Buttons */}
-                <div className="flex items-center gap-1 shrink-0">
+                <div className="flex items-center gap-0.5 shrink-0">
                   <button
                     onClick={(e) => {
                       e.stopPropagation();
                       addCueFromMedia(item.id);
-                      showToast(`Added "${item.name}" to Event Rundown`, 'success');
+                      showToast(`Added "${item.name}" to Rundown`, 'success');
                     }}
-                    className="rounded bg-zinc-800 p-1 text-zinc-200 hover:bg-emerald-600 hover:text-white"
-                    title="Add to Event Rundown"
+                    className="rounded p-1 text-zinc-400 hover:bg-white/[0.1] hover:text-white transition"
+                    title="Add to Rundown"
                   >
                     <Plus className="h-3.5 w-3.5" />
                   </button>
@@ -256,8 +252,8 @@ export const MediaBinPanel: React.FC<MediaBinPanelProps> = ({
                       e.stopPropagation();
                       onInstantCut(item.id);
                     }}
-                    className="opacity-0 group-hover:opacity-100 rounded bg-zinc-800 p-1 text-amber-300 hover:bg-red-600 hover:text-white"
-                    title="Emergency Instant Cut to Program"
+                    className="opacity-0 group-hover:opacity-100 rounded p-1 text-zinc-400 hover:bg-red-600/80 hover:text-white transition"
+                    title="Instant Cut to Program"
                   >
                     <Zap className="h-3.5 w-3.5" />
                   </button>
@@ -266,8 +262,8 @@ export const MediaBinPanel: React.FC<MediaBinPanelProps> = ({
                       e.stopPropagation();
                       removeMediaItem(item.id);
                     }}
-                    className="opacity-0 group-hover:opacity-100 rounded p-1 text-zinc-500 hover:text-red-400"
-                    title="Remove from Media Bin"
+                    className="opacity-0 group-hover:opacity-100 rounded p-1 text-zinc-500 hover:text-red-400 transition"
+                    title="Remove"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
