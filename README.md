@@ -87,5 +87,3 @@ npm run dist:portable   # Builds release/StageDesk-Portable-2.0.1.exe (zero-inst
 npm run dist:installer  # Builds release/StageDesk-Setup-2.0.1.exe (Windows Setup Wizard)
 npm run dist:win        # Builds both
 ```
-
-Upload either `.exe` from `release/` to **GitHub Releases**, **Google Drive**, or copy to a **USB flash drive** to share with other operators.
