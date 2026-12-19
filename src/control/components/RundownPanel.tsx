@@ -34,6 +34,7 @@ export const RundownPanel: React.FC<RundownPanelProps> = ({ onTakeCue }) => {
   const cueNextInRundown = useSwitcherStore((s) => s.cueNextInRundown);
 
   const [dragIndex, setDragIndex] = useState<number | null>(null);
+  const [dropTargetIndex, setDropTargetIndex] = useState<number | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [addingHeader, setAddingHeader] = useState(false);
   const [headerText, setHeaderText] = useState('');
@@ -44,6 +45,84 @@ export const RundownPanel: React.FC<RundownPanelProps> = ({ onTakeCue }) => {
     addHeaderCue(headerText.trim());
     setHeaderText('');
     setAddingHeader(false);
+  };
+
+  const resetDrag = () => {
+    setDragIndex(null);
+    setDropTargetIndex(null);
+  };
+
+  const commitDrop = (slot: number | null) => {
+    if (dragIndex === null || slot === null) {
+      resetDrag();
+      return;
+    }
+    if (slot !== dragIndex && slot !== dragIndex + 1) {
+      const targetIndex = slot < dragIndex ? slot : slot - 1;
+      reorderCue(dragIndex, targetIndex);
+    }
+    resetDrag();
+  };
+
+  const makeRowDragHandlers = (idx: number) => ({
+    draggable: true,
+    onDragStart: (e: React.DragEvent<HTMLDivElement>) => {
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', String(idx));
+      setDragIndex(idx);
+      setDropTargetIndex(null);
+    },
+    onDragOver: (e: React.DragEvent<HTMLDivElement>) => {
+      e.preventDefault();
+      if (dragIndex === null) return;
+      const rect = e.currentTarget.getBoundingClientRect();
+      const isBottomHalf = e.clientY >= rect.top + rect.height / 2;
+      const rawSlot = isBottomHalf ? idx + 1 : idx;
+      const validSlot = rawSlot === dragIndex || rawSlot === dragIndex + 1 ? null : rawSlot;
+      if (dropTargetIndex !== validSlot) {
+        setDropTargetIndex(validSlot);
+      }
+    },
+    onDrop: (e: React.DragEvent<HTMLDivElement>) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const rect = e.currentTarget.getBoundingClientRect();
+      const isBottomHalf = e.clientY >= rect.top + rect.height / 2;
+      const rawSlot = isBottomHalf ? idx + 1 : idx;
+      commitDrop(dropTargetIndex ?? rawSlot);
+    },
+    onDragEnd: resetDrag,
+  });
+
+  const draggingLabel = dragIndex !== null ? rundown[dragIndex]?.label : undefined;
+
+  const renderDropSlot = (slot: number) => {
+    const isActiveSlot = dragIndex !== null && dropTargetIndex === slot;
+    return (
+      <div
+        key={`drop-slot-${slot}`}
+        onDragOver={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+        }}
+        onDrop={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          commitDrop(slot);
+        }}
+        className={`flex items-center justify-center rounded-md transition-all duration-150 ease-out overflow-hidden ${
+          isActiveSlot
+            ? 'my-1.5 h-8 border border-dashed border-white/35 bg-white/[0.06] opacity-100'
+            : 'my-0 h-0 border-0 opacity-0 pointer-events-none'
+        }`}
+      >
+        {isActiveSlot && (
+          <span className="truncate px-2 text-[10px] font-medium tracking-wide text-zinc-200">
+            Drop {draggingLabel ? `"${draggingLabel}"` : 'cue'} here
+          </span>
+        )}
+      </div>
+    );
   };
 
   let mediaCounter = 0;
@@ -97,7 +176,20 @@ export const RundownPanel: React.FC<RundownPanelProps> = ({ onTakeCue }) => {
       )}
 
       {/* Cue List */}
-      <div className="flex-1 overflow-y-auto p-1.5 space-y-1">
+      <div
+        className="flex-1 overflow-y-auto p-1.5 flex flex-col gap-0.5"
+        onDragOver={(e) => {
+          if (dragIndex === null) return;
+          e.preventDefault();
+          if (e.target === e.currentTarget && dragIndex < rundown.length - 1) {
+            setDropTargetIndex(rundown.length);
+          }
+        }}
+        onDrop={(e) => {
+          e.preventDefault();
+          commitDrop(dropTargetIndex);
+        }}
+      >
         {rundown.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center px-5 text-center text-zinc-500">
             <p className="text-xs font-medium text-zinc-400">No cues in rundown</p>
@@ -106,61 +198,83 @@ export const RundownPanel: React.FC<RundownPanelProps> = ({ onTakeCue }) => {
             </p>
           </div>
         ) : (
-          rundown.map((cue, idx) => {
-            if (cue.kind === 'header') {
+          <>
+            {rundown.map((cue, idx) => {
+              const isDraggedItem = dragIndex === idx;
+
+              if (cue.kind === 'header') {
+                return (
+                  <React.Fragment key={cue.id}>
+                    {renderDropSlot(idx)}
+                    <div
+                      {...makeRowDragHandlers(idx)}
+                      className={`group ${idx > 0 ? 'mt-2' : ''} flex items-center justify-between gap-2 rounded-md border border-sky-400/30 border-l-[3px] border-l-sky-400 bg-sky-500/[0.13] px-2 py-1.5 transition-all duration-150 ${
+                        isDraggedItem ? 'opacity-40 scale-[0.98]' : ''
+                      }`}
+                    >
+                      <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                        <GripVertical className="h-3.5 w-3.5 shrink-0 text-sky-300/70 cursor-grab" />
+                        <Heading className="h-3 w-3 shrink-0 text-sky-300" />
+                        {editingId === cue.id ? (
+                          <input
+                            autoFocus
+                            value={cue.label}
+                            onClick={(e) => e.stopPropagation()}
+                            onChange={(e) => updateCue(cue.id, { label: e.target.value })}
+                            onBlur={() => setEditingId(null)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === 'Escape') setEditingId(null);
+                            }}
+                            className="w-full rounded bg-[#0a0b0d] px-1.5 py-0.5 text-[11px] font-bold tracking-[0.1em] text-white uppercase border border-sky-400/50 focus:outline-none"
+                          />
+                        ) : (
+                          <span
+                            onDoubleClick={(e) => {
+                              e.stopPropagation();
+                              setEditingId(cue.id);
+                            }}
+                            title="Double-click to rename section"
+                            className="truncate text-[11px] font-bold tracking-[0.12em] text-sky-50 uppercase cursor-text"
+                          >
+                            {cue.label}
+                          </span>
+                        )}
+                        <div className="h-px flex-1 bg-sky-400/25 min-w-[12px]" />
+                      </div>
+                      <button
+                        onClick={() => removeCue(cue.id)}
+                        className="opacity-0 group-hover:opacity-100 rounded p-0.5 text-sky-300/70 hover:text-white transition"
+                        title="Delete section"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </React.Fragment>
+                );
+              }
+
+              mediaCounter += 1;
+              const media = mediaBin.find((m) => m.id === cue.mediaId);
+              const isLive = program.cueId === cue.id;
+              const isPreview = preview.cueId === cue.id;
+
               return (
-                <div
-                  key={cue.id}
-                  draggable
-                  onDragStart={() => setDragIndex(idx)}
-                  onDragOver={(e) => e.preventDefault()}
-                  onDrop={() => {
-                    if (dragIndex !== null && dragIndex !== idx) reorderCue(dragIndex, idx);
-                    setDragIndex(null);
-                  }}
-                  className="group flex items-center justify-between gap-2 rounded-md bg-white/[0.03] px-2 py-1.5 border border-white/[0.05]"
-                >
-                  <div className="flex items-center gap-1.5 min-w-0">
-                    <GripVertical className="h-3.5 w-3.5 shrink-0 text-zinc-600 cursor-grab" />
-                    <span className="truncate text-[10px] font-bold tracking-[0.12em] text-zinc-400 uppercase">
-                      {cue.label}
-                    </span>
-                  </div>
-                  <button
-                    onClick={() => removeCue(cue.id)}
-                    className="opacity-0 group-hover:opacity-100 rounded p-0.5 text-zinc-500 hover:text-zinc-200"
+                <React.Fragment key={cue.id}>
+                  {renderDropSlot(idx)}
+                  <div
+                    {...makeRowDragHandlers(idx)}
+                    onClick={() => loadPreviewFromCue(cue.id)}
+                    onDoubleClick={() => onTakeCue(cue.id)}
+                    className={`group relative flex items-center gap-2 rounded-md border px-2 py-2 transition-all duration-150 cursor-pointer ${
+                      isDraggedItem
+                        ? 'opacity-40 scale-[0.98] border-white/20 bg-white/[0.04]'
+                        : isLive
+                          ? 'border-red-500/40 bg-white/[0.06]'
+                          : isPreview
+                            ? 'border-emerald-500/40 bg-white/[0.04]'
+                            : 'border-transparent bg-transparent hover:border-white/[0.07] hover:bg-white/[0.03]'
+                    }`}
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              );
-            }
-
-            mediaCounter += 1;
-            const media = mediaBin.find((m) => m.id === cue.mediaId);
-            const isLive = program.cueId === cue.id;
-            const isPreview = preview.cueId === cue.id;
-
-            return (
-              <div
-                key={cue.id}
-                draggable
-                onDragStart={() => setDragIndex(idx)}
-                onDragOver={(e) => e.preventDefault()}
-                onDrop={() => {
-                  if (dragIndex !== null && dragIndex !== idx) reorderCue(dragIndex, idx);
-                  setDragIndex(null);
-                }}
-                onClick={() => loadPreviewFromCue(cue.id)}
-                onDoubleClick={() => onTakeCue(cue.id)}
-                className={`group relative flex items-center gap-2 rounded-md border px-2 py-2 transition cursor-pointer ${
-                  isLive
-                    ? 'border-red-500/40 bg-white/[0.06]'
-                    : isPreview
-                      ? 'border-emerald-500/40 bg-white/[0.04]'
-                      : 'border-transparent bg-transparent hover:border-white/[0.07] hover:bg-white/[0.03]'
-                }`}
-              >
                 {/* Left Tally Bar */}
                 <span
                   className={`absolute left-0 top-1.5 bottom-1.5 w-[2px] rounded-full ${
@@ -286,9 +400,12 @@ export const RundownPanel: React.FC<RundownPanelProps> = ({ onTakeCue }) => {
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
                 </div>
-              </div>
-            );
-          })
+                  </div>
+                </React.Fragment>
+              );
+            })}
+            {renderDropSlot(rundown.length)}
+          </>
         )}
       </div>
     </div>

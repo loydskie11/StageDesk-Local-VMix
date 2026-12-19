@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   AppWindow,
   FastForward,
@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { isSlideDeckType, useSwitcherStore } from '../store/useSwitcherStore';
 import { buildMediaUrl, formatTimecode, scaleModeToObjectFit } from '../../shared/mapping';
+import { applyLayerCrossfadeTransition, type CrossfadeAnimation } from '../../shared/transition';
 import { OverlayLayer } from '../../output/OverlayLayer';
 import { computeCropBoxStyle } from '../../output/CompositorLayer';
 import type { LayerContent, ScaleMode, WindowCropConfig } from '../../shared/types';
@@ -94,6 +95,147 @@ const LiveStreamPreview: React.FC<{
           objectFit: scaleModeToObjectFit(scaleMode),
         }}
       />
+    </div>
+  );
+};
+
+const ProgramMonitorLayer: React.FC<{
+  content: LayerContent;
+  isActive: boolean;
+  transitionDurationMs: number;
+  transitionToken: number;
+  activeVideoRef: React.MutableRefObject<HTMLVideoElement | null>;
+}> = ({ content, isActive, transitionDurationMs, transitionToken, activeVideoRef }) => {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const localVideoRef = useRef<HTMLVideoElement | null>(null);
+  const animRef = useRef<CrossfadeAnimation | null>(null);
+  const prevTokenRef = useRef<number>(transitionToken);
+  const pauseTimerRef = useRef<number | null>(null);
+
+  useLayoutEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+
+    if (prevTokenRef.current === transitionToken) {
+      if (!animRef.current || animRef.current.playState !== 'running') {
+        el.style.opacity = isActive ? '1' : '0';
+      }
+      return;
+    }
+
+    prevTokenRef.current = transitionToken;
+    animRef.current = applyLayerCrossfadeTransition(el, isActive, transitionDurationMs, animRef.current);
+  }, [transitionToken, isActive, transitionDurationMs]);
+
+  useEffect(() => {
+    return () => {
+      animRef.current?.cancel();
+      animRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (pauseTimerRef.current !== null) {
+      window.clearTimeout(pauseTimerRef.current);
+      pauseTimerRef.current = null;
+    }
+    const v = localVideoRef.current;
+    if (!v || content.kind !== 'video') return;
+
+    if (isActive) {
+      activeVideoRef.current = v;
+      if (content.autoPlay !== false) {
+        v.currentTime = 0;
+        void v.play().catch(() => {});
+      } else {
+        v.currentTime = 0;
+        v.pause();
+      }
+    } else {
+      pauseTimerRef.current = window.setTimeout(() => {
+        v.pause();
+      }, Math.max(50, transitionDurationMs + 60));
+    }
+
+    return () => {
+      if (pauseTimerRef.current !== null) {
+        window.clearTimeout(pauseTimerRef.current);
+        pauseTimerRef.current = null;
+      }
+    };
+  }, [isActive, content.kind, content.filePath, content.autoPlay, transitionToken, transitionDurationMs, activeVideoRef]);
+
+  return (
+    <div
+      ref={containerRef}
+      className="absolute inset-0 flex items-center justify-center bg-black"
+      style={{ zIndex: isActive ? 20 : 10, pointerEvents: 'none' }}
+    >
+      {content.kind === 'black' && (
+        <span className="font-mono text-[11px] tracking-[0.2em] text-zinc-700 uppercase">Standby / Black</span>
+      )}
+
+      {content.kind === 'video' && content.filePath && (
+        <video
+          ref={(el) => {
+            localVideoRef.current = el;
+            if (isActive) activeVideoRef.current = el;
+          }}
+          key={content.filePath}
+          src={buildMediaUrl(content.filePath)}
+          muted
+          loop={Boolean(content.loop)}
+          playsInline
+          className="h-full w-full"
+          style={{ objectFit: scaleModeToObjectFit(content.scaleMode) }}
+        />
+      )}
+
+      {content.kind === 'image' && content.filePath && (
+        <img
+          src={buildMediaUrl(content.filePath)}
+          alt={content.title ?? 'Program Image'}
+          draggable={false}
+          className="h-full w-full select-none"
+          style={{ objectFit: scaleModeToObjectFit(content.scaleMode) }}
+        />
+      )}
+
+      {content.kind === 'ppt-slide' && content.slideImagePath && (
+        <img
+          src={buildMediaUrl(content.slideImagePath)}
+          alt={content.title ?? 'Program Slide'}
+          draggable={false}
+          className="h-full w-full select-none"
+          style={{ objectFit: scaleModeToObjectFit(content.scaleMode) }}
+        />
+      )}
+
+      {isActive && content.kind === 'ppt-live' && content.liveSourceId && (
+        <LiveStreamPreview
+          sourceId={content.liveSourceId}
+          scaleMode={content.scaleMode}
+          isPptLive
+        />
+      )}
+
+      {isActive && content.kind === 'window-capture' && content.liveSourceId && (
+        <LiveStreamPreview
+          sourceId={content.liveSourceId}
+          scaleMode={content.scaleMode}
+          windowCrop={content.windowCrop}
+        />
+      )}
+
+      {content.kind === 'web-url' && (
+        <div className="flex flex-col items-center justify-center gap-1.5 px-6 text-center">
+          <Globe className="h-7 w-7 text-zinc-300" />
+          <div className="text-xs font-semibold text-zinc-200">Live Web Output</div>
+          <div className="max-w-full truncate rounded border border-white/[0.07] bg-[#111317] px-2.5 py-0.5 font-mono text-[10px] text-zinc-400">
+            {content.webUrl}
+          </div>
+        </div>
+      )}
     </div>
   );
 };
@@ -469,20 +611,24 @@ export const MonitorDeck: React.FC<MonitorDeckProps> = ({
           </div>
 
           {/* Fade Duration Presets */}
-          <div className="grid grid-cols-4 gap-1">
-            {durationPresets.map((ms) => (
-              <button
-                key={ms}
-                onClick={() => setTransitionDurationMs(ms)}
-                className={`rounded py-1 font-mono text-[10px] font-medium transition ${
-                  program.transitionDurationMs === ms
-                    ? 'bg-white/[0.14] text-white'
-                    : 'bg-[#0a0b0d] text-zinc-500 hover:text-zinc-300'
-                }`}
-              >
-                {ms >= 1000 ? `${ms / 1000}s` : `${ms}m`}
-              </button>
-            ))}
+          <div className="grid grid-cols-4 gap-1" title="Fade Transition Duration">
+            {durationPresets.map((ms) => {
+              const label = ms >= 1000 ? `${ms / 1000}s` : `${ms}ms`;
+              return (
+                <button
+                  key={ms}
+                  onClick={() => setTransitionDurationMs(ms)}
+                  title={`Set Fade duration to ${label}`}
+                  className={`rounded py-1 font-mono text-[10px] font-medium transition ${
+                    program.transitionDurationMs === ms
+                      ? 'bg-white/[0.16] text-white'
+                      : 'bg-[#0a0b0d] text-zinc-500 hover:text-zinc-300'
+                  }`}
+                >
+                  {label}
+                </button>
+              );
+            })}
           </div>
         </div>
 
@@ -648,74 +794,26 @@ export const MonitorDeck: React.FC<MonitorDeckProps> = ({
         </div>
 
         <div className="relative aspect-video w-full max-h-[242px] bg-black flex items-center justify-center overflow-hidden">
-          {activeLayerContent.kind === 'black' && (
-            <span className="font-mono text-[11px] tracking-[0.2em] text-zinc-700 uppercase">Standby / Black</span>
-          )}
-
-          {activeLayerContent.kind === 'video' && activeLayerContent.filePath && (
-            <video
-              ref={programMirrorVideoRef}
-              key={activeLayerContent.filePath}
-              src={buildMediaUrl(activeLayerContent.filePath)}
-              muted
-              loop={Boolean(activeLayerContent.loop)}
-              playsInline
-              className="h-full w-full"
-              style={{ objectFit: scaleModeToObjectFit(activeLayerContent.scaleMode) }}
-            />
-          )}
-
-          {activeLayerContent.kind === 'image' && activeLayerContent.filePath && (
-            <img
-              src={buildMediaUrl(activeLayerContent.filePath)}
-              alt={activeLayerContent.title ?? 'Program Image'}
-              draggable={false}
-              className="h-full w-full select-none"
-              style={{ objectFit: scaleModeToObjectFit(activeLayerContent.scaleMode) }}
-            />
-          )}
-
-          {activeLayerContent.kind === 'ppt-slide' && activeLayerContent.slideImagePath && (
-            <img
-              src={buildMediaUrl(activeLayerContent.slideImagePath)}
-              alt={activeLayerContent.title ?? 'Program Slide'}
-              draggable={false}
-              className="h-full w-full select-none"
-              style={{ objectFit: scaleModeToObjectFit(activeLayerContent.scaleMode) }}
-            />
-          )}
-
-          {activeLayerContent.kind === 'ppt-live' && activeLayerContent.liveSourceId && (
-            <LiveStreamPreview
-              sourceId={activeLayerContent.liveSourceId}
-              scaleMode={activeLayerContent.scaleMode}
-              isPptLive
-            />
-          )}
-
-          {activeLayerContent.kind === 'window-capture' && activeLayerContent.liveSourceId && (
-            <LiveStreamPreview
-              sourceId={activeLayerContent.liveSourceId}
-              scaleMode={activeLayerContent.scaleMode}
-              windowCrop={activeLayerContent.windowCrop}
-            />
-          )}
-
-          {activeLayerContent.kind === 'web-url' && (
-            <div className="flex flex-col items-center justify-center gap-1.5 px-6 text-center">
-              <Globe className="h-7 w-7 text-zinc-300" />
-              <div className="text-xs font-semibold text-zinc-200">Live Web Output</div>
-              <div className="max-w-full truncate rounded border border-white/[0.07] bg-[#111317] px-2.5 py-0.5 font-mono text-[10px] text-zinc-400">
-                {activeLayerContent.webUrl}
-              </div>
-            </div>
-          )}
+          <ProgramMonitorLayer
+            content={program.layerA}
+            isActive={program.activeLayer === 'A'}
+            transitionDurationMs={program.transitionType === 'cut' ? 0 : program.transitionDurationMs}
+            transitionToken={program.transitionToken}
+            activeVideoRef={programMirrorVideoRef}
+          />
+          <ProgramMonitorLayer
+            content={program.layerB}
+            isActive={program.activeLayer === 'B'}
+            transitionDurationMs={program.transitionType === 'cut' ? 0 : program.transitionDurationMs}
+            transitionToken={program.transitionToken}
+            activeVideoRef={programMirrorVideoRef}
+          />
 
           {/* Live Mirror of Layer C (Standby, Custom Images, Logo, Lower-Third, Timer) */}
           <OverlayLayer
             overlays={overlays}
             activeLayerKind={activeLayerContent.kind}
-            transitionDurationMs={350}
+            transitionDurationMs={Math.max(300, program.transitionDurationMs || 500)}
             compact
           />
 

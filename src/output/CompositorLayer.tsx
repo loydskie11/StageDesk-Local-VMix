@@ -1,6 +1,7 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useLayoutEffect, useRef } from 'react';
 import type { EndAction, LayerContent, OutputTelemetry, WebNavCommand, WindowCropConfig } from '../shared/types';
 import { buildMediaUrl, scaleModeToObjectFit } from '../shared/mapping';
+import { applyLayerCrossfadeTransition, type CrossfadeAnimation } from '../shared/transition';
 import type { ElectronWebviewElement } from '../vite-env';
 
 export interface LayerControlHandle {
@@ -54,6 +55,9 @@ export const CompositorLayer: React.FC<CompositorLayerProps> = ({
   onTelemetry,
   onVideoEnded,
 }) => {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const animRef = useRef<CrossfadeAnimation | null>(null);
+  const prevTokenRef = useRef<number>(transitionToken);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const liveVideoRef = useRef<HTMLVideoElement | null>(null);
   const webviewRef = useRef<ElectronWebviewElement | null>(null);
@@ -61,9 +65,32 @@ export const CompositorLayer: React.FC<CompositorLayerProps> = ({
   const volumeRafRef = useRef<number | null>(null);
   const pauseTimerRef = useRef<number | null>(null);
   const lastContentKeyRef = useRef<string>('');
+  const lastAudioTakeRef = useRef<string>('');
 
   const objectFit = scaleModeToObjectFit(content.scaleMode);
   const isCaptureKind = content.kind === 'ppt-live' || content.kind === 'window-capture';
+
+  useLayoutEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+
+    if (prevTokenRef.current === transitionToken) {
+      if (!animRef.current || animRef.current.playState !== 'running') {
+        el.style.opacity = isActive ? '1' : '0';
+      }
+      return;
+    }
+
+    prevTokenRef.current = transitionToken;
+    animRef.current = applyLayerCrossfadeTransition(el, isActive, transitionDurationMs, animRef.current);
+  }, [transitionToken, isActive, transitionDurationMs]);
+
+  useEffect(() => {
+    return () => {
+      animRef.current?.cancel();
+      animRef.current = null;
+    };
+  }, []);
 
   // Expose imperative playback & web navigation controls to OutputStage
   useEffect(() => {
@@ -143,7 +170,15 @@ export const CompositorLayer: React.FC<CompositorLayerProps> = ({
       volumeRafRef.current = null;
     }
 
-    const startVol = el.volume;
+    const audioTakeKey = `${transitionToken}|${isActive}|${content.mediaId ?? ''}|${content.filePath ?? ''}`;
+    const isNewFadeIn = isActive && lastAudioTakeRef.current !== audioTakeKey && transitionDurationMs > 16;
+    lastAudioTakeRef.current = audioTakeKey;
+
+    if (isNewFadeIn) {
+      el.volume = 0;
+    }
+
+    const startVol = isNewFadeIn ? 0 : el.volume;
     const duration = Math.max(0, transitionDurationMs);
 
     if (duration <= 16 || Math.abs(targetVol - startVol) < 0.005) {
@@ -169,7 +204,7 @@ export const CompositorLayer: React.FC<CompositorLayerProps> = ({
         volumeRafRef.current = null;
       }
     };
-  }, [isActive, ftb, masterVolume, masterMuted, content.kind, content.cueVolume, transitionDurationMs]);
+  }, [isActive, ftb, masterVolume, masterMuted, content.kind, content.mediaId, content.filePath, content.cueVolume, transitionDurationMs, transitionToken]);
 
   // Handle video start when layer becomes active, and delayed pause when fading out
   useEffect(() => {
@@ -315,11 +350,10 @@ export const CompositorLayer: React.FC<CompositorLayerProps> = ({
 
   return (
     <div
+      ref={containerRef}
       className="absolute inset-0 bg-black"
       style={{
-        opacity: isActive ? 1 : 0,
         zIndex: isActive ? 20 : 10,
-        transition: `opacity ${Math.max(0, transitionDurationMs)}ms ease`,
         pointerEvents: 'none',
       }}
     >
