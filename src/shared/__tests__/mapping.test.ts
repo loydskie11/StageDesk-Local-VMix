@@ -3,7 +3,9 @@ import {
   buildMediaUrl,
   clampCustomRect,
   formatTimecode,
+  formatTimecodeTenths,
   getStageViewportStyle,
+  normalizeTrimRange,
   scaleModeToObjectFit,
 } from '../mapping';
 
@@ -68,5 +70,29 @@ describe('LED mapping & geometry helpers', () => {
   it('encodes Windows file paths cleanly for media:// protocol', () => {
     const url = buildMediaUrl('C:\\School Events\\Prayer AVP #1.mp4');
     expect(url).toBe('media://local/?path=C%3A%5CSchool%20Events%5CPrayer%20AVP%20%231.mp4');
+  });
+
+  it('normalizes non-destructive trim bounds and tenth-second formatting', () => {
+    expect(formatTimecodeTenths(12)).toBe('00:12');
+    expect(formatTimecodeTenths(12.5)).toBe('00:12.5');
+    expect(normalizeTrimRange(undefined, undefined, 120)).toEqual({
+      startSec: 0,
+      endSec: 120,
+      durationSec: 120,
+      isTrimmed: false,
+    });
+    expect(normalizeTrimRange(32.5, 95, 120)).toEqual({
+      startSec: 32.5,
+      endSec: 95,
+      durationSec: 62.5,
+      isTrimmed: true,
+    });
+    // Clamps Out >= In + 0.5s minimum span
+    expect(normalizeTrimRange(119.9, 120, 120)).toEqual({
+      startSec: 119.5,
+      endSec: 120,
+      durationSec: 0.5,
+      isTrimmed: true,
+    });
   });
 });

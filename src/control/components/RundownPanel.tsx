@@ -15,6 +15,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useSwitcherStore } from '../store/useSwitcherStore';
+import { formatTimecode, normalizeTrimRange } from '../../shared/mapping';
 
 interface RundownPanelProps {
   onTakeCue: (cueId: string) => void;
@@ -355,6 +356,16 @@ export const RundownPanel: React.FC<RundownPanelProps> = ({ onTakeCue }) => {
                     {media?.type === 'ppt' && media.pptMode === 'live' && (
                       <span className="rounded bg-white/[0.08] px-1 text-zinc-300">LIVE</span>
                     )}
+                    {media?.type === 'video' &&
+                      (cue.trimStartSec !== undefined || cue.trimEndSec !== undefined) &&
+                      (() => {
+                        const trim = normalizeTrimRange(cue.trimStartSec, cue.trimEndSec, media.duration);
+                        return trim.isTrimmed ? (
+                          <span className="font-mono text-zinc-400">
+                            · {formatTimecode(trim.startSec)}–{formatTimecode(trim.endSec ?? media.duration ?? 0)}
+                          </span>
+                        ) : null;
+                      })()}
                     {cue.loop && (
                       <span className="inline-flex items-center gap-0.5 text-zinc-400">
                         <Repeat className="h-2.5 w-2.5" />

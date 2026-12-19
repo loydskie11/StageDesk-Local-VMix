@@ -66,6 +66,19 @@ export const CompositorLayer: React.FC<CompositorLayerProps> = ({
   const pauseTimerRef = useRef<number | null>(null);
   const lastContentKeyRef = useRef<string>('');
   const lastAudioTakeRef = useRef<string>('');
+  const pendingTrimSeekRef = useRef<boolean>(false);
+  const trimEndFiredRef = useRef<boolean>(false);
+
+  const trimStart =
+    typeof content.trimStartSec === 'number' && Number.isFinite(content.trimStartSec)
+      ? Math.max(0, content.trimStartSec)
+      : 0;
+  const trimEnd =
+    typeof content.trimEndSec === 'number' &&
+    Number.isFinite(content.trimEndSec) &&
+    content.trimEndSec > trimStart + 0.1
+      ? content.trimEndSec
+      : undefined;
 
   const objectFit = scaleModeToObjectFit(content.scaleMode);
   const isCaptureKind = content.kind === 'ppt-live' || content.kind === 'window-capture';
@@ -96,6 +109,10 @@ export const CompositorLayer: React.FC<CompositorLayerProps> = ({
   useEffect(() => {
     controlRef.current = {
       play: () => {
+        if (videoRef.current && trimEnd !== undefined && videoRef.current.currentTime >= trimEnd - 0.05) {
+          trimEndFiredRef.current = false;
+          videoRef.current.currentTime = trimStart;
+        }
         void videoRef.current?.play().catch(() => {});
       },
       pause: () => {
@@ -103,13 +120,20 @@ export const CompositorLayer: React.FC<CompositorLayerProps> = ({
       },
       restart: () => {
         if (videoRef.current) {
-          videoRef.current.currentTime = 0;
+          trimEndFiredRef.current = false;
+          pendingTrimSeekRef.current = false;
+          videoRef.current.currentTime = trimStart;
           void videoRef.current.play().catch(() => {});
         }
       },
       seek: (time: number) => {
         if (videoRef.current && Number.isFinite(time)) {
-          videoRef.current.currentTime = Math.max(0, time);
+          const clamped =
+            trimEnd !== undefined ? Math.min(trimEnd, Math.max(trimStart, time)) : Math.max(trimStart, time);
+          if (trimEnd === undefined || clamped < trimEnd - 0.15) {
+            trimEndFiredRef.current = false;
+          }
+          videoRef.current.currentTime = clamped;
         }
       },
       webNav: (cmd: WebNavCommand) => {
@@ -126,7 +150,7 @@ export const CompositorLayer: React.FC<CompositorLayerProps> = ({
         }
       },
     };
-  }, [controlRef]);
+  }, [controlRef, trimStart, trimEnd]);
 
   // Apply zoom and mute on Electron <webview>
   useEffect(() => {
@@ -221,11 +245,16 @@ export const CompositorLayer: React.FC<CompositorLayerProps> = ({
     if (isActive) {
       if (lastContentKeyRef.current !== contentKey) {
         lastContentKeyRef.current = contentKey;
+        trimEndFiredRef.current = false;
+        if (el.readyState >= 1) {
+          el.currentTime = trimStart;
+          pendingTrimSeekRef.current = false;
+        } else {
+          pendingTrimSeekRef.current = trimStart > 0;
+        }
         if (content.autoPlay !== false) {
-          el.currentTime = 0;
           void el.play().catch(() => {});
         } else {
-          el.currentTime = 0;
           el.pause();
         }
       }
@@ -241,7 +270,7 @@ export const CompositorLayer: React.FC<CompositorLayerProps> = ({
         pauseTimerRef.current = null;
       }
     };
-  }, [isActive, content.kind, content.mediaId, content.filePath, content.autoPlay, transitionToken, transitionDurationMs]);
+  }, [isActive, content.kind, content.mediaId, content.filePath, content.autoPlay, transitionToken, transitionDurationMs, trimStart]);
 
   // Attach Electron desktopCapturer stream for Live PPT OR Chrome/Window Capture
   useEffect(() => {
@@ -310,9 +339,28 @@ export const CompositorLayer: React.FC<CompositorLayerProps> = ({
   useEffect(() => {
     if (!isActive) return;
 
+    const enforceTrimBounds = (v: HTMLVideoElement) => {
+      if (trimEnd === undefined || v.currentTime < trimEnd - 0.04) return;
+      if (content.loop) {
+        v.currentTime = trimStart;
+        return;
+      }
+      if (!trimEndFiredRef.current && !v.paused) {
+        trimEndFiredRef.current = true;
+        v.pause();
+        v.currentTime = trimEnd;
+        onVideoEnded({
+          mediaId: content.mediaId,
+          cueId: content.cueId,
+          endAction: content.endAction,
+        });
+      }
+    };
+
     const emit = () => {
       if (content.kind === 'video' && videoRef.current) {
         const v = videoRef.current;
+        enforceTrimBounds(v);
         onTelemetry({
           currentTime: Number.isFinite(v.currentTime) ? v.currentTime : 0,
           duration: Number.isFinite(v.duration) ? v.duration : 0,
@@ -336,7 +384,7 @@ export const CompositorLayer: React.FC<CompositorLayerProps> = ({
     emit();
     const timer = window.setInterval(emit, 120);
     return () => window.clearInterval(timer);
-  }, [isActive, content.kind, content.mediaId, onTelemetry]);
+  }, [isActive, content.kind, content.mediaId, content.cueId, content.loop, content.endAction, trimStart, trimEnd, onTelemetry, onVideoEnded]);
 
   const videoSrc = content.kind === 'video' && content.filePath ? buildMediaUrl(content.filePath) : undefined;
   const imageSrc = content.kind === 'image' && content.filePath ? buildMediaUrl(content.filePath) : undefined;
@@ -361,11 +409,35 @@ export const CompositorLayer: React.FC<CompositorLayerProps> = ({
         <video
           ref={videoRef}
           src={videoSrc}
-          loop={Boolean(content.loop)}
+          loop={Boolean(content.loop) && trimEnd === undefined}
           playsInline
           preload="auto"
           className="h-full w-full"
           style={{ objectFit }}
+          onLoadedMetadata={(e) => {
+            if (isActive && pendingTrimSeekRef.current) {
+              pendingTrimSeekRef.current = false;
+              e.currentTarget.currentTime = trimStart;
+            }
+          }}
+          onTimeUpdate={(e) => {
+            if (!isActive || trimEnd === undefined) return;
+            const v = e.currentTarget;
+            if (v.currentTime >= trimEnd - 0.04) {
+              if (content.loop) {
+                v.currentTime = trimStart;
+              } else if (!trimEndFiredRef.current && !v.paused) {
+                trimEndFiredRef.current = true;
+                v.pause();
+                v.currentTime = trimEnd;
+                onVideoEnded({
+                  mediaId: content.mediaId,
+                  cueId: content.cueId,
+                  endAction: content.endAction,
+                });
+              }
+            }
+          }}
           onEnded={() => {
             if (isActive && !content.loop) {
               onVideoEnded({

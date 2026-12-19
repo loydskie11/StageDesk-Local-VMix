@@ -86,6 +86,73 @@ export function formatTimecode(seconds: number): string {
   return hrs > 0 ? `${pad(hrs)}:${pad(mins)}:${pad(secs)}` : `${pad(mins)}:${pad(secs)}`;
 }
 
+export function formatTimecodeTenths(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds < 0) return '00:00.0';
+  const clamped = Math.round(seconds * 10) / 10;
+  const whole = Math.floor(clamped);
+  const tenths = Math.round((clamped - whole) * 10);
+  const base = formatTimecode(whole);
+  return tenths === 0 ? base : `${base}.${tenths}`;
+}
+
+export const MIN_TRIM_SPAN_SEC = 0.5;
+
+export interface NormalizedTrimRange {
+  startSec: number;
+  endSec: number | undefined;
+  durationSec: number;
+  isTrimmed: boolean;
+}
+
+/**
+ * Clamp and normalize non-destructive video trim In/Out bounds safely.
+ */
+export function normalizeTrimRange(
+  trimStartSec?: number,
+  trimEndSec?: number,
+  totalDuration?: number
+): NormalizedTrimRange {
+  const safeTotal =
+    typeof totalDuration === 'number' && Number.isFinite(totalDuration) && totalDuration > 0
+      ? totalDuration
+      : undefined;
+  const rawStart =
+    typeof trimStartSec === 'number' && Number.isFinite(trimStartSec) && trimStartSec >= 0
+      ? trimStartSec
+      : 0;
+
+  if (safeTotal !== undefined) {
+    const minSpan = Math.min(MIN_TRIM_SPAN_SEC, safeTotal);
+    const startSec = Math.round(Math.min(rawStart, Math.max(0, safeTotal - minSpan)) * 10) / 10;
+    const rawEnd =
+      typeof trimEndSec === 'number' && Number.isFinite(trimEndSec) && trimEndSec > 0
+        ? Math.min(trimEndSec, safeTotal)
+        : safeTotal;
+    const endSec =
+      Math.round(Math.max(Math.min(safeTotal, startSec + minSpan), rawEnd) * 10) / 10;
+    const isTrimmed = startSec > 0.05 || endSec < safeTotal - 0.05;
+    return {
+      startSec,
+      endSec,
+      durationSec: Math.max(0, Math.round((endSec - startSec) * 10) / 10),
+      isTrimmed,
+    };
+  }
+
+  const startSec = Math.round(rawStart * 10) / 10;
+  const endSec =
+    typeof trimEndSec === 'number' && Number.isFinite(trimEndSec) && trimEndSec > startSec + 0.1
+      ? Math.round(trimEndSec * 10) / 10
+      : undefined;
+
+  return {
+    startSec,
+    endSec,
+    durationSec: endSec !== undefined ? Math.max(0, Math.round((endSec - startSec) * 10) / 10) : 0,
+    isTrimmed: startSec > 0.05 || endSec !== undefined,
+  };
+}
+
 export function buildMediaUrl(filePath: string): string {
   // Encode absolute Windows file path safely for custom media://local/ protocol
   return `media://local/?path=${encodeURIComponent(filePath)}`;

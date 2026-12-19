@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { computeTimerRemainingSec } from '../../output/OverlayLayer';
+import { normalizeTrimRange } from '../../shared/mapping';
 import type {
   AudioTrack,
   BgmState,
@@ -120,6 +121,8 @@ export function buildLayerContent(params: {
       autoPlay: cue?.autoPlay ?? autoPlayOnTake,
       endAction: cue?.endAction ?? 'hold',
       cueVolume: cue?.volume ?? 1,
+      trimStartSec: cue?.trimStartSec,
+      trimEndSec: cue?.trimEndSec,
       scaleMode,
     };
   }
@@ -210,6 +213,8 @@ export interface SwitcherState {
     cueId: string | null;
     slideIndex: number;
   };
+  previewTimeSec: number;
+  previewSeekRequest: { time: number; token: number } | null;
 
   program: {
     activeLayer: 'A' | 'B';
@@ -253,6 +258,8 @@ export interface SwitcherState {
   setBgmTelemetry: (telemetry: BgmTelemetry) => void;
   setLivePpt: (status: LivePptStatus) => void;
   setTransitionDurationMs: (ms: number) => void;
+  setPreviewTimeSec: (sec: number) => void;
+  requestPreviewSeek: (time: number) => void;
   setAutoPlayOnTake: (val: boolean) => void;
   setAutoAdvancePreview: (val: boolean) => void;
   setDirectLiveSlideNav: (val: boolean) => void;
@@ -279,6 +286,7 @@ export interface SwitcherState {
   addCueFromMedia: (mediaId: string) => CueItem | null;
   addHeaderCue: (label: string) => CueItem;
   updateCue: (cueId: string, patch: Partial<CueItem>) => void;
+  splitCue: (cueId: string, splitAtSec: number) => [CueItem, CueItem] | null;
   removeCue: (cueId: string) => void;
   reorderCue: (fromIndex: number, toIndex: number) => void;
 
@@ -492,6 +500,8 @@ export const useSwitcherStore = create<SwitcherState>((set, get) => ({
     cueId: null,
     slideIndex: 1,
   },
+  previewTimeSec: 0,
+  previewSeekRequest: null,
 
   program: {
     activeLayer: 'A',
@@ -599,6 +609,12 @@ export const useSwitcherStore = create<SwitcherState>((set, get) => ({
 
   setTransitionDurationMs: (transitionDurationMs) =>
     set((state) => ({ program: { ...state.program, transitionDurationMs } })),
+  setPreviewTimeSec: (previewTimeSec) => set({ previewTimeSec }),
+  requestPreviewSeek: (time) =>
+    set((state) => ({
+      previewTimeSec: time,
+      previewSeekRequest: { time, token: (state.previewSeekRequest?.token ?? 0) + 1 },
+    })),
   setAutoPlayOnTake: (autoPlayOnTake) => set({ autoPlayOnTake }),
   setAutoAdvancePreview: (autoAdvancePreview) => set({ autoAdvancePreview }),
   setDirectLiveSlideNav: (directLiveSlideNav) => set({ directLiveSlideNav }),
@@ -812,6 +828,41 @@ export const useSwitcherStore = create<SwitcherState>((set, get) => ({
     set((state) => ({
       rundown: state.rundown.map((c) => (c.id === cueId ? { ...c, ...patch } : c)),
     })),
+
+  splitCue: (cueId, splitAtSec) => {
+    const state = get();
+    const cueIdx = state.rundown.findIndex((c) => c.id === cueId);
+    if (cueIdx < 0) return null;
+    const cue = state.rundown[cueIdx];
+    if (!cue || cue.kind !== 'media' || !cue.mediaId) return null;
+    const media = state.mediaBin.find((m) => m.id === cue.mediaId);
+    if (!media || media.type !== 'video') return null;
+
+    const range = normalizeTrimRange(cue.trimStartSec, cue.trimEndSec, media.duration);
+    if (range.endSec === undefined) return null;
+    const cleanSplit = Math.round(splitAtSec * 10) / 10;
+    if (cleanSplit <= range.startSec + 0.5 || cleanSplit >= range.endSec - 0.5) return null;
+
+    const baseLabel = cue.label.replace(/\s*\(Part \d+\)$/i, '').trim() || cue.label;
+    const part1: CueItem = {
+      ...cue,
+      label: `${baseLabel} (Part 1)`,
+      trimStartSec: range.startSec > 0.05 ? range.startSec : undefined,
+      trimEndSec: cleanSplit,
+    };
+    const part2: CueItem = {
+      ...cue,
+      id: makeId('cue'),
+      label: `${baseLabel} (Part 2)`,
+      trimStartSec: cleanSplit,
+      trimEndSec: media.duration && range.endSec < media.duration - 0.05 ? range.endSec : undefined,
+    };
+
+    const nextRundown = [...state.rundown];
+    nextRundown.splice(cueIdx, 1, part1, part2);
+    set({ rundown: nextRundown });
+    return [part1, part2];
+  },
 
   removeCue: (cueId) =>
     set((state) => ({

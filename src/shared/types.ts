@@ -75,6 +75,8 @@ export interface CueItem {
   endAction?: EndAction;
   startSlide?: number; // 1-based
   volume?: number; // 0..1
+  trimStartSec?: number; // non-destructive clip In point (seconds)
+  trimEndSec?: number; // non-destructive clip Out point (seconds)
 }
 
 export interface DisplayInfo {
@@ -258,6 +260,8 @@ export interface LayerContent {
   autoPlay?: boolean;
   endAction?: EndAction;
   cueVolume?: number; // 0..1
+  trimStartSec?: number;
+  trimEndSec?: number;
 
   // For slide decks (PPT, PDF, Image Slideshow)
   slideIndex?: number; // 1-based

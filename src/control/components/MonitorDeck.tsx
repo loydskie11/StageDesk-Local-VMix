@@ -16,7 +16,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { isSlideDeckType, useSwitcherStore } from '../store/useSwitcherStore';
-import { buildMediaUrl, formatTimecode, scaleModeToObjectFit } from '../../shared/mapping';
+import { buildMediaUrl, formatTimecode, normalizeTrimRange, scaleModeToObjectFit } from '../../shared/mapping';
 import { applyLayerCrossfadeTransition, type CrossfadeAnimation } from '../../shared/transition';
 import { OverlayLayer } from '../../output/OverlayLayer';
 import { computeCropBoxStyle } from '../../output/CompositorLayer';
@@ -111,6 +111,18 @@ const ProgramMonitorLayer: React.FC<{
   const animRef = useRef<CrossfadeAnimation | null>(null);
   const prevTokenRef = useRef<number>(transitionToken);
   const pauseTimerRef = useRef<number | null>(null);
+  const pendingTrimSeekRef = useRef<boolean>(false);
+
+  const trimStart =
+    typeof content.trimStartSec === 'number' && Number.isFinite(content.trimStartSec)
+      ? Math.max(0, content.trimStartSec)
+      : 0;
+  const trimEnd =
+    typeof content.trimEndSec === 'number' &&
+    Number.isFinite(content.trimEndSec) &&
+    content.trimEndSec > trimStart + 0.1
+      ? content.trimEndSec
+      : undefined;
 
   useLayoutEffect(() => {
     const el = containerRef.current;
@@ -144,11 +156,15 @@ const ProgramMonitorLayer: React.FC<{
 
     if (isActive) {
       activeVideoRef.current = v;
+      if (v.readyState >= 1) {
+        v.currentTime = trimStart;
+        pendingTrimSeekRef.current = false;
+      } else {
+        pendingTrimSeekRef.current = trimStart > 0;
+      }
       if (content.autoPlay !== false) {
-        v.currentTime = 0;
         void v.play().catch(() => {});
       } else {
-        v.currentTime = 0;
         v.pause();
       }
     } else {
@@ -163,7 +179,7 @@ const ProgramMonitorLayer: React.FC<{
         pauseTimerRef.current = null;
       }
     };
-  }, [isActive, content.kind, content.filePath, content.autoPlay, transitionToken, transitionDurationMs, activeVideoRef]);
+  }, [isActive, content.kind, content.filePath, content.autoPlay, transitionToken, transitionDurationMs, activeVideoRef, trimStart]);
 
   return (
     <div
@@ -184,8 +200,26 @@ const ProgramMonitorLayer: React.FC<{
           key={content.filePath}
           src={buildMediaUrl(content.filePath)}
           muted
-          loop={Boolean(content.loop)}
+          loop={Boolean(content.loop) && trimEnd === undefined}
           playsInline
+          onLoadedMetadata={(e) => {
+            if (isActive && pendingTrimSeekRef.current) {
+              pendingTrimSeekRef.current = false;
+              e.currentTarget.currentTime = trimStart;
+            }
+          }}
+          onTimeUpdate={(e) => {
+            if (!isActive || trimEnd === undefined) return;
+            const v = e.currentTarget;
+            if (v.currentTime >= trimEnd - 0.04) {
+              if (content.loop) {
+                v.currentTime = trimStart;
+              } else if (!v.paused) {
+                v.pause();
+                v.currentTime = trimEnd;
+              }
+            }
+          }}
           className="h-full w-full"
           style={{ objectFit: scaleModeToObjectFit(content.scaleMode) }}
         />
@@ -265,6 +299,8 @@ export const MonitorDeck: React.FC<MonitorDeckProps> = ({
   const directLiveSlideNav = useSwitcherStore((s) => s.directLiveSlideNav);
 
   const setTransitionDurationMs = useSwitcherStore((s) => s.setTransitionDurationMs);
+  const previewSeekRequest = useSwitcherStore((s) => s.previewSeekRequest);
+  const setPreviewTimeSec = useSwitcherStore((s) => s.setPreviewTimeSec);
   const setAutoPlayOnTake = useSwitcherStore((s) => s.setAutoPlayOnTake);
   const setAutoAdvancePreview = useSwitcherStore((s) => s.setAutoAdvancePreview);
   const setDirectLiveSlideNav = useSwitcherStore((s) => s.setDirectLiveSlideNav);
@@ -276,6 +312,8 @@ export const MonitorDeck: React.FC<MonitorDeckProps> = ({
 
   const programMirrorVideoRef = useRef<HTMLVideoElement | null>(null);
   const previewVideoRef = useRef<HTMLVideoElement | null>(null);
+  const prevPreviewPlayheadRef = useRef<number>(0);
+  const pendingPreviewTrimSeekRef = useRef<boolean>(false);
   const [previewPlaying, setPreviewPlaying] = useState(false);
   const [previewTime, setPreviewTime] = useState(0);
   const [previewDuration, setPreviewDuration] = useState(0);
@@ -284,27 +322,64 @@ export const MonitorDeck: React.FC<MonitorDeckProps> = ({
   const previewMedia = mediaBin.find((m) => m.id === preview.mediaId);
   const previewCue = rundown.find((c) => c.id === preview.cueId);
   const previewScale: ScaleMode = previewCue?.scaleMode ?? previewMedia?.scaleMode ?? outputConfig.scaleMode;
+  const previewTotalDur = previewDuration || previewMedia?.duration || 0;
+  const previewTrim =
+    previewMedia?.type === 'video'
+      ? normalizeTrimRange(previewCue?.trimStartSec, previewCue?.trimEndSec, previewTotalDur)
+      : null;
+  const previewTrimStart = previewTrim?.startSec ?? 0;
+  const previewTrimEnd = previewTrim?.endSec;
 
   const activeLayerContent: LayerContent = program.activeLayer === 'A' ? program.layerA : program.layerB;
   const programMedia = mediaBin.find((m) => m.id === program.mediaId);
 
-  // Safety reset: pause & re-mute Preview AVP whenever switching preview media or taking live (CUT/FADE)
+  // Safety reset: pause, re-mute, and jump Preview AVP to cue In point when cue/media changes
   useEffect(() => {
     const pv = previewVideoRef.current;
+    const initialStart = previewCue?.trimStartSec ?? 0;
     if (pv) {
       pv.pause();
       pv.muted = true;
+      if (pv.readyState >= 1) {
+        pv.currentTime = initialStart;
+        pendingPreviewTrimSeekRef.current = false;
+      } else {
+        pendingPreviewTrimSeekRef.current = initialStart > 0;
+      }
     }
+    prevPreviewPlayheadRef.current = initialStart;
     setPreviewPlaying(false);
     setPreviewMuted(true);
-    setPreviewTime(0);
+    setPreviewTime(initialStart);
+    setPreviewTimeSec(initialStart);
     setPreviewDuration(previewMedia?.duration ?? 0);
-  }, [previewMedia?.filePath, previewMedia?.duration, program.transitionToken]);
+  }, [previewMedia?.filePath, previewMedia?.duration, previewCue?.id, previewCue?.trimStartSec, program.transitionToken, setPreviewTimeSec]);
+
+  // Live scrub Preview frame when trim handles are dragged in the inspector
+  useEffect(() => {
+    if (!previewSeekRequest) return;
+    const pv = previewVideoRef.current;
+    const target = Math.max(0, previewSeekRequest.time);
+    if (pv) {
+      if (!pv.paused) pv.pause();
+      if (pv.readyState >= 1) {
+        pv.currentTime = target;
+      }
+    }
+    prevPreviewPlayheadRef.current = target;
+    setPreviewTime(target);
+  }, [previewSeekRequest]);
 
   const togglePreviewPlay = () => {
     const pv = previewVideoRef.current;
     if (!pv) return;
     if (pv.paused) {
+      if (previewTrimEnd !== undefined && pv.currentTime >= previewTrimEnd - 0.05) {
+        pv.currentTime = previewTrimStart;
+        prevPreviewPlayheadRef.current = previewTrimStart;
+        setPreviewTime(previewTrimStart);
+        setPreviewTimeSec(previewTrimStart);
+      }
       void pv.play().catch(() => {});
     } else {
       pv.pause();
@@ -314,16 +389,21 @@ export const MonitorDeck: React.FC<MonitorDeckProps> = ({
   const restartPreviewVideo = () => {
     const pv = previewVideoRef.current;
     if (!pv) return;
-    pv.currentTime = 0;
-    setPreviewTime(0);
+    pv.currentTime = previewTrimStart;
+    prevPreviewPlayheadRef.current = previewTrimStart;
+    setPreviewTime(previewTrimStart);
+    setPreviewTimeSec(previewTrimStart);
     void pv.play().catch(() => {});
   };
 
   const seekPreviewVideo = (time: number) => {
     const pv = previewVideoRef.current;
     if (!pv || !Number.isFinite(time)) return;
-    pv.currentTime = Math.max(0, time);
+    const clamped = Math.max(0, time);
+    pv.currentTime = clamped;
+    prevPreviewPlayheadRef.current = clamped;
     setPreviewTime(pv.currentTime);
+    setPreviewTimeSec(pv.currentTime);
   };
 
   const togglePreviewMute = () => {
@@ -362,7 +442,12 @@ export const MonitorDeck: React.FC<MonitorDeckProps> = ({
     livePpt.mediaId === previewMedia.id &&
     Boolean(livePpt.sourceId);
 
-  const remaining = Math.max(0, (telemetry.duration || 0) - (telemetry.currentTime || 0));
+  const activeTrimStart = activeLayerContent.trimStartSec ?? 0;
+  const activeTrimEnd =
+    activeLayerContent.trimEndSec && activeLayerContent.trimEndSec > activeTrimStart
+      ? activeLayerContent.trimEndSec
+      : telemetry.duration || 0;
+  const remaining = Math.max(0, activeTrimEnd - (telemetry.currentTime || activeTrimStart));
   const countdownColor =
     activeLayerContent.kind !== 'video' || !telemetry.duration
       ? 'text-zinc-500'
@@ -399,9 +484,11 @@ export const MonitorDeck: React.FC<MonitorDeckProps> = ({
                 : `${preview.slideIndex} / ${previewMedia.slideCount || previewMedia.slides?.length || 0}`}
             </span>
           )}
-          {previewMedia?.type === 'video' && previewMedia.duration && (
+          {previewMedia?.type === 'video' && (previewTrim?.isTrimmed || previewMedia.duration) && (
             <span className="shrink-0 font-mono text-[11px] text-zinc-400 tabular-nums">
-              {formatTimecode(previewMedia.duration)}
+              {previewTrim?.isTrimmed
+                ? `${formatTimecode(previewTrim.durationSec)} · Slice`
+                : formatTimecode(previewMedia.duration ?? 0)}
             </span>
           )}
         </div>
@@ -429,8 +516,31 @@ export const MonitorDeck: React.FC<MonitorDeckProps> = ({
                 onLoadedMetadata={(e) => {
                   const d = e.currentTarget.duration;
                   if (Number.isFinite(d)) setPreviewDuration(d);
+                  if (pendingPreviewTrimSeekRef.current) {
+                    pendingPreviewTrimSeekRef.current = false;
+                    e.currentTarget.currentTime = previewTrimStart;
+                  }
                 }}
-                onTimeUpdate={(e) => setPreviewTime(e.currentTarget.currentTime)}
+                onTimeUpdate={(e) => {
+                  const pv = e.currentTarget;
+                  const t = pv.currentTime;
+                  if (
+                    !pv.paused &&
+                    previewTrimEnd !== undefined &&
+                    prevPreviewPlayheadRef.current < previewTrimEnd - 0.04 &&
+                    t >= previewTrimEnd - 0.04
+                  ) {
+                    pv.pause();
+                    pv.currentTime = previewTrimEnd;
+                    prevPreviewPlayheadRef.current = previewTrimEnd;
+                    setPreviewTime(previewTrimEnd);
+                    setPreviewTimeSec(previewTrimEnd);
+                    return;
+                  }
+                  prevPreviewPlayheadRef.current = t;
+                  setPreviewTime(t);
+                  setPreviewTimeSec(t);
+                }}
                 onClick={(e) => {
                   e.stopPropagation();
                   setInspectorTarget('preview');

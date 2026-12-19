@@ -369,4 +369,33 @@ describe('useSwitcherStore', () => {
     expect(useSwitcherStore.getState().overlays.timer.style).toBe('stage');
     expect(useSwitcherStore.getState().mediaBin.some((m) => m.type === 'web-url')).toBe(true);
   });
+
+  it('supports non-destructive video cue trimming, splitting at playhead, and layer propagation', () => {
+    const [avp] = useSwitcherStore.getState().addMediaFiles(['C:\\AVP\\ProgramHighlight.mp4']);
+    useSwitcherStore.getState().updateMediaItem(avp.id, { duration: 180 });
+    const cue = useSwitcherStore.getState().addCueFromMedia(avp.id)!;
+
+    // Invalid split near edges should return null
+    expect(useSwitcherStore.getState().splitCue(cue.id, 0.2)).toBeNull();
+    expect(useSwitcherStore.getState().splitCue(cue.id, 179.8)).toBeNull();
+
+    // Valid split at 75.5s creates Part 1 & Part 2 cleanly in Rundown
+    const parts = useSwitcherStore.getState().splitCue(cue.id, 75.5);
+    expect(parts).not.toBeNull();
+    const [part1, part2] = parts!;
+    expect(part1.label).toBe('ProgramHighlight (Part 1)');
+    expect(part1.trimStartSec).toBeUndefined();
+    expect(part1.trimEndSec).toBe(75.5);
+    expect(part2.label).toBe('ProgramHighlight (Part 2)');
+    expect(part2.trimStartSec).toBe(75.5);
+    expect(part2.trimEndSec).toBeUndefined();
+    expect(useSwitcherStore.getState().rundown.map((c) => c.id)).toEqual([part1.id, part2.id]);
+
+    // Taking Part 2 propagates trim bounds onto the active Program layer
+    useSwitcherStore.getState().loadPreviewFromCue(part2.id);
+    const snap = useSwitcherStore.getState().take('fade');
+    const active = snap.activeLayer === 'A' ? snap.layerA : snap.layerB;
+    expect(active.trimStartSec).toBe(75.5);
+    expect(active.trimEndSec).toBeUndefined();
+  });
 });

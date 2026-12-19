@@ -19,12 +19,20 @@ import {
   Plus,
   Presentation,
   RefreshCw,
+  RotateCcw,
+  Scissors,
   Sparkles,
   Square,
   Trash2,
 } from 'lucide-react';
 import { isSlideDeckType, normalizeWebUrl, useSwitcherStore } from '../store/useSwitcherStore';
-import { buildMediaUrl, formatTimecode } from '../../shared/mapping';
+import {
+  buildMediaUrl,
+  formatTimecode,
+  formatTimecodeTenths,
+  MIN_TRIM_SPAN_SEC,
+  normalizeTrimRange,
+} from '../../shared/mapping';
 import type { BgmCommand, EndAction, ScaleMode, WebNavCommand, WindowCropConfig } from '../../shared/types';
 import { OverlaysPanel } from './OverlaysPanel';
 import { BgmDeckPanel } from './BgmDeckPanel';
@@ -77,9 +85,13 @@ export const ActiveDeckInspector: React.FC<ActiveDeckInspectorProps> = ({
   const livePpt = useSwitcherStore((s) => s.livePpt);
   const overlays = useSwitcherStore((s) => s.overlays);
   const bgmTelemetry = useSwitcherStore((s) => s.bgmTelemetry);
+  const previewTimeSec = useSwitcherStore((s) => s.previewTimeSec);
 
   const updateMediaItem = useSwitcherStore((s) => s.updateMediaItem);
   const updateCue = useSwitcherStore((s) => s.updateCue);
+  const splitCue = useSwitcherStore((s) => s.splitCue);
+  const showToast = useSwitcherStore((s) => s.showToast);
+  const requestPreviewSeek = useSwitcherStore((s) => s.requestPreviewSeek);
   const removeSlideshowSlide = useSwitcherStore((s) => s.removeSlideshowSlide);
   const reorderSlideshowSlide = useSwitcherStore((s) => s.reorderSlideshowSlide);
   const refreshActiveProgramLayer = useSwitcherStore((s) => s.refreshActiveProgramLayer);
@@ -912,6 +924,227 @@ export const ActiveDeckInspector: React.FC<ActiveDeckInspectorProps> = ({
                   className="w-full"
                 />
               </div>
+
+              {(() => {
+                const totalDur = media.duration ?? 0;
+                const trim = normalizeTrimRange(cue.trimStartSec, cue.trimEndSec, totalDur);
+                const trimEndVal = trim.endSec ?? totalDur;
+                const hasValidDur = totalDur > MIN_TRIM_SPAN_SEC;
+                const startPct = hasValidDur ? (trim.startSec / totalDur) * 100 : 0;
+                const endPct = hasValidDur ? (trimEndVal / totalDur) * 100 : 100;
+                const playheadPct = hasValidDur
+                  ? Math.max(0, Math.min(100, (previewTimeSec / totalDur) * 100))
+                  : 0;
+
+                const applyTrim = (nextStart: number, nextEnd: number, scrubToSec?: number) => {
+                  if (!hasValidDur) return;
+                  const cleanStart = Math.round(Math.max(0, Math.min(nextStart, totalDur - MIN_TRIM_SPAN_SEC)) * 10) / 10;
+                  const cleanEnd = Math.round(Math.max(cleanStart + MIN_TRIM_SPAN_SEC, Math.min(totalDur, nextEnd)) * 10) / 10;
+                  updateCueAndMaybeSync({
+                    trimStartSec: cleanStart > 0.05 ? cleanStart : undefined,
+                    trimEndSec: cleanEnd < totalDur - 0.05 ? cleanEnd : undefined,
+                  });
+                  if (!isLiveTarget && typeof scrubToSec === 'number') {
+                    requestPreviewSeek(scrubToSec);
+                  }
+                };
+
+                const startHandleDrag = (which: 'in' | 'out') => (downEv: React.PointerEvent<HTMLDivElement>) => {
+                  if (!hasValidDur) return;
+                  downEv.preventDefault();
+                  downEv.stopPropagation();
+                  const trackEl = downEv.currentTarget.parentElement;
+                  if (!trackEl) return;
+                  downEv.currentTarget.setPointerCapture(downEv.pointerId);
+
+                  const updateFromPointer = (clientX: number) => {
+                    const rect = trackEl.getBoundingClientRect();
+                    const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / Math.max(1, rect.width)));
+                    const sec = ratio * totalDur;
+                    if (which === 'in') {
+                      const clampedIn = Math.min(sec, trimEndVal - MIN_TRIM_SPAN_SEC);
+                      applyTrim(clampedIn, trimEndVal, clampedIn);
+                    } else {
+                      const clampedOut = Math.max(sec, trim.startSec + MIN_TRIM_SPAN_SEC);
+                      applyTrim(trim.startSec, clampedOut, clampedOut);
+                    }
+                  };
+
+                  const onMove = (moveEv: PointerEvent) => updateFromPointer(moveEv.clientX);
+                  const onUp = () => {
+                    window.removeEventListener('pointermove', onMove);
+                    window.removeEventListener('pointerup', onUp);
+                  };
+                  window.addEventListener('pointermove', onMove);
+                  window.addEventListener('pointerup', onUp);
+                };
+
+                const canSplit =
+                  !isLiveTarget &&
+                  hasValidDur &&
+                  previewTimeSec > trim.startSec + MIN_TRIM_SPAN_SEC &&
+                  previewTimeSec < trimEndVal - MIN_TRIM_SPAN_SEC;
+
+                return (
+                  <div className="col-span-2 rounded-lg border border-white/[0.07] bg-[#0c0d10] p-3 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5">
+                        <Scissors className="h-3.5 w-3.5 text-zinc-400" />
+                        <span className="text-[11px] font-semibold tracking-wider text-zinc-400 uppercase">
+                          Slice / Trim Clip
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono text-[11px] text-zinc-300 tabular-nums">
+                          {trim.isTrimmed
+                            ? `Slice ${formatTimecode(trim.durationSec)} / ${formatTimecode(totalDur)}`
+                            : `Full · ${formatTimecode(totalDur)}`}
+                        </span>
+                        {trim.isTrimmed && (
+                          <button
+                            onClick={() => {
+                              updateCueAndMaybeSync({ trimStartSec: undefined, trimEndSec: undefined });
+                              if (!isLiveTarget) requestPreviewSeek(0);
+                            }}
+                            className="flex items-center gap-1 rounded border border-white/[0.08] bg-[#16191f] px-1.5 py-0.5 text-[10px] font-medium text-zinc-300 hover:text-white transition"
+                            title="Reset clip back to full video duration"
+                          >
+                            <RotateCcw className="h-2.5 w-2.5" />
+                            <span>Reset</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Dual-Handle Timeline Track */}
+                    <div className="relative h-7 w-full rounded-md border border-white/[0.08] bg-[#16191f] select-none overflow-hidden">
+                      {/* Left & Right Trimmed-Out Shading */}
+                      <div
+                        className="pointer-events-none absolute inset-y-0 left-0 bg-black/65"
+                        style={{ width: `${startPct}%` }}
+                      />
+                      <div
+                        className="pointer-events-none absolute inset-y-0 right-0 bg-black/65"
+                        style={{ width: `${Math.max(0, 100 - endPct)}%` }}
+                      />
+
+                      {/* Highlighted Active Slice Bar */}
+                      <div
+                        className="pointer-events-none absolute inset-y-0 border-y border-white/40 bg-white/[0.14]"
+                        style={{ left: `${startPct}%`, width: `${Math.max(0, endPct - startPct)}%` }}
+                      />
+
+                      {/* Preview Playhead Hairline */}
+                      {!isLiveTarget && hasValidDur && (
+                        <div
+                          className="pointer-events-none absolute inset-y-0 w-[1.5px] bg-emerald-400/90"
+                          style={{ left: `${playheadPct}%` }}
+                        />
+                      )}
+
+                      {/* Left Handle (In) */}
+                      <div
+                        onPointerDown={startHandleDrag('in')}
+                        className="absolute inset-y-0 z-10 flex w-3 -translate-x-1/2 cursor-ew-resize items-center justify-center group"
+                        style={{ left: `${startPct}%` }}
+                        title="Drag Start (In) frame"
+                      >
+                        <div className="h-5 w-1.5 rounded-sm bg-white shadow group-hover:scale-110 transition" />
+                      </div>
+
+                      {/* Right Handle (Out) */}
+                      <div
+                        onPointerDown={startHandleDrag('out')}
+                        className="absolute inset-y-0 z-10 flex w-3 -translate-x-1/2 cursor-ew-resize items-center justify-center group"
+                        style={{ left: `${endPct}%` }}
+                        title="Drag End (Out) frame"
+                      >
+                        <div className="h-5 w-1.5 rounded-sm bg-white shadow group-hover:scale-110 transition" />
+                      </div>
+                    </div>
+
+                    {/* Precision Nudge + Set In/Out + Split Cue Controls */}
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                      <div className="flex items-center gap-1">
+                        <span className="text-zinc-500 mr-0.5">In</span>
+                        <button
+                          onClick={() => applyTrim(trim.startSec - 0.5, trimEndVal, Math.max(0, trim.startSec - 0.5))}
+                          disabled={!hasValidDur || trim.startSec <= 0}
+                          className="rounded border border-white/[0.08] bg-[#16191f] px-1.5 py-0.5 font-mono text-[10px] text-zinc-400 hover:text-white disabled:opacity-35"
+                        >
+                          -0.5s
+                        </button>
+                        <span className="w-12 text-center font-mono text-zinc-100 tabular-nums">
+                          {formatTimecodeTenths(trim.startSec)}
+                        </span>
+                        <button
+                          onClick={() => applyTrim(trim.startSec + 0.5, trimEndVal, Math.min(trimEndVal - MIN_TRIM_SPAN_SEC, trim.startSec + 0.5))}
+                          disabled={!hasValidDur || trim.startSec + MIN_TRIM_SPAN_SEC >= trimEndVal}
+                          className="rounded border border-white/[0.08] bg-[#16191f] px-1.5 py-0.5 font-mono text-[10px] text-zinc-400 hover:text-white disabled:opacity-35"
+                        >
+                          +0.5s
+                        </button>
+                        <button
+                          onClick={() => applyTrim(previewTimeSec, trimEndVal, previewTimeSec)}
+                          disabled={isLiveTarget || !hasValidDur || previewTimeSec >= trimEndVal - MIN_TRIM_SPAN_SEC}
+                          className="ml-1 rounded border border-white/[0.12] bg-white/[0.07] px-2 py-0.5 text-[10px] font-medium text-zinc-200 hover:bg-white/[0.14] hover:text-white disabled:opacity-35"
+                          title="Set In point to current Preview playhead"
+                        >
+                          Set In
+                        </button>
+                      </div>
+
+                      <button
+                        onClick={() => {
+                          const res = splitCue(cue.id, previewTimeSec);
+                          if (res) {
+                            showToast(`Split "${cue.label}" into Part 1 & Part 2 in Rundown`, 'success');
+                          }
+                        }}
+                        disabled={!canSplit}
+                        className="flex items-center gap-1 rounded-md border border-white/[0.12] bg-white/[0.08] px-2.5 py-1 text-[10px] font-semibold text-zinc-100 hover:bg-white/[0.16] disabled:opacity-35 transition"
+                        title={
+                          isLiveTarget
+                            ? 'Switch inspector to Preview to split at playhead'
+                            : 'Split this cue into 2 sequential Rundown cues at the Preview playhead'
+                        }
+                      >
+                        <Scissors className="h-3 w-3" />
+                        <span>Split at Playhead</span>
+                      </button>
+
+                      <div className="flex items-center gap-1">
+                        <button
+                          onClick={() => applyTrim(trim.startSec, previewTimeSec, previewTimeSec)}
+                          disabled={isLiveTarget || !hasValidDur || previewTimeSec <= trim.startSec + MIN_TRIM_SPAN_SEC}
+                          className="mr-1 rounded border border-white/[0.12] bg-white/[0.07] px-2 py-0.5 text-[10px] font-medium text-zinc-200 hover:bg-white/[0.14] hover:text-white disabled:opacity-35"
+                          title="Set Out point to current Preview playhead"
+                        >
+                          Set Out
+                        </button>
+                        <button
+                          onClick={() => applyTrim(trim.startSec, trimEndVal - 0.5, Math.max(trim.startSec + MIN_TRIM_SPAN_SEC, trimEndVal - 0.5))}
+                          disabled={!hasValidDur || trimEndVal - MIN_TRIM_SPAN_SEC <= trim.startSec}
+                          className="rounded border border-white/[0.08] bg-[#16191f] px-1.5 py-0.5 font-mono text-[10px] text-zinc-400 hover:text-white disabled:opacity-35"
+                        >
+                          -0.5s
+                        </button>
+                        <span className="w-12 text-center font-mono text-zinc-100 tabular-nums">
+                          {formatTimecodeTenths(trimEndVal)}
+                        </span>
+                        <button
+                          onClick={() => applyTrim(trim.startSec, trimEndVal + 0.5, Math.min(totalDur, trimEndVal + 0.5))}
+                          disabled={!hasValidDur || trimEndVal >= totalDur}
+                          className="rounded border border-white/[0.08] bg-[#16191f] px-1.5 py-0.5 font-mono text-[10px] text-zinc-400 hover:text-white disabled:opacity-35"
+                        >
+                          +0.5s
+                        </button>
+                        <span className="text-zinc-500 ml-0.5">Out</span>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
           ) : (
             <div className="space-y-3">
@@ -944,8 +1177,8 @@ export const ActiveDeckInspector: React.FC<ActiveDeckInspectorProps> = ({
               </div>
 
               <div className="rounded-lg border border-white/[0.06] bg-[#0c0d10] p-3 text-[11px] text-zinc-500">
-                Add this AVP to the <strong className="text-zinc-300">Rundown</strong> for per-cue Looping, End Actions,
-                and Volume trim.
+                Add this AVP to the <strong className="text-zinc-300">Rundown</strong> for Clip Trimming / Slicing, Looping,
+                End Actions, and Volume trim.
               </div>
             </div>
           )}
