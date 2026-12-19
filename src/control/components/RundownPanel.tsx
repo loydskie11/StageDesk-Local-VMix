@@ -331,8 +331,8 @@ export const RundownPanel: React.FC<RundownPanelProps> = ({ onTakeCue }) => {
                     </div>
                   )}
 
-                  <div className="mt-0.5 flex items-center gap-1.5 text-[10px] text-zinc-500">
-                    <span className="uppercase">
+                  <div className="mt-0.5 flex items-center gap-1.5 whitespace-nowrap overflow-hidden text-[10px] text-zinc-500">
+                    <span className="shrink-0 uppercase">
                       {media?.type === 'ppt'
                         ? 'PPT'
                         : media?.type === 'pdf'
@@ -349,25 +349,25 @@ export const RundownPanel: React.FC<RundownPanelProps> = ({ onTakeCue }) => {
                     </span>
                     {(media?.type === 'ppt' || media?.type === 'pdf' || media?.type === 'slideshow') &&
                     media.slideCount ? (
-                      <span>
+                      <span className="shrink-0 whitespace-nowrap">
                         · {media.slideCount} {media.type === 'pdf' ? 'pg' : 'sl'}
                       </span>
                     ) : null}
                     {media?.type === 'ppt' && media.pptMode === 'live' && (
-                      <span className="rounded bg-white/[0.08] px-1 text-zinc-300">LIVE</span>
+                      <span className="shrink-0 rounded bg-white/[0.08] px-1 text-zinc-300">LIVE</span>
                     )}
                     {media?.type === 'video' &&
                       (cue.trimStartSec !== undefined || cue.trimEndSec !== undefined) &&
                       (() => {
                         const trim = normalizeTrimRange(cue.trimStartSec, cue.trimEndSec, media.duration);
                         return trim.isTrimmed ? (
-                          <span className="font-mono text-zinc-400">
+                          <span className="shrink-0 whitespace-nowrap font-mono text-zinc-400">
                             · {formatTimecode(trim.startSec)}–{formatTimecode(trim.endSec ?? media.duration ?? 0)}
                           </span>
                         ) : null;
                       })()}
                     {cue.loop && (
-                      <span className="inline-flex items-center gap-0.5 text-zinc-400">
+                      <span className="inline-flex shrink-0 items-center gap-0.5 text-zinc-400">
                         <Repeat className="h-2.5 w-2.5" />
                       </span>
                     )}
@@ -394,7 +394,7 @@ export const RundownPanel: React.FC<RundownPanelProps> = ({ onTakeCue }) => {
                       e.stopPropagation();
                       onTakeCue(cue.id);
                     }}
-                    className="opacity-0 group-hover:opacity-100 rounded p-1 text-zinc-400 hover:bg-white/[0.1] hover:text-white transition"
+                    className="hidden group-hover:inline-flex rounded p-1 text-zinc-400 hover:bg-white/[0.1] hover:text-white transition"
                     title="Fade Live Immediately"
                   >
                     <Play className="h-3 w-3 fill-current" />
@@ -405,7 +405,7 @@ export const RundownPanel: React.FC<RundownPanelProps> = ({ onTakeCue }) => {
                       e.stopPropagation();
                       removeCue(cue.id);
                     }}
-                    className="opacity-0 group-hover:opacity-100 rounded p-1 text-zinc-500 hover:text-red-400 transition"
+                    className="hidden group-hover:inline-flex rounded p-1 text-zinc-500 hover:text-red-400 transition"
                     title="Remove from Rundown"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
