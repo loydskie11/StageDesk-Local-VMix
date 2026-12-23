@@ -1,6 +1,7 @@
 {
   "name": "stagedesk-local-vmix",
   "version": "2.2.0",
+  "license": "MIT",
   "description": "StageDesk — Local Unified AVP & PowerPoint LED Wall Switcher",
   "private": true,
   "main": "dist-electron/main.cjs",
