@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import {
   AlertTriangle,
   AppWindow,
+  Camera,
   FileText,
   Film,
   FolderPlus,
@@ -23,6 +24,7 @@ interface MediaBinPanelProps {
   onImportClick: () => void;
   onCreateSlideshowClick: () => void;
   onOpenWindowPicker: () => void;
+  onOpenWebcamPicker: () => void;
   onOpenWebUrlModal: () => void;
   onDropFiles: (paths: string[]) => void;
   onInstantCut: (mediaId: string) => void;
@@ -43,6 +45,8 @@ function MediaIcon({ type }: { type: MediaType }) {
       return <AppWindow className={cls} />;
     case 'web-url':
       return <Globe className={cls} />;
+    case 'webcam':
+      return <Camera className={cls} />;
     case 'video':
     default:
       return <Film className={cls} />;
@@ -53,6 +57,7 @@ export const MediaBinPanel: React.FC<MediaBinPanelProps> = ({
   onImportClick,
   onCreateSlideshowClick,
   onOpenWindowPicker,
+  onOpenWebcamPicker,
   onOpenWebUrlModal,
   onDropFiles,
   onInstantCut,
@@ -72,7 +77,7 @@ export const MediaBinPanel: React.FC<MediaBinPanelProps> = ({
   const filtered = mediaBin.filter((m) => {
     if (filter === 'all') return true;
     if (filter === 'img') return m.type === 'image' || m.type === 'slideshow';
-    if (filter === 'web') return m.type === 'window-capture' || m.type === 'web-url';
+    if (filter === 'web') return m.type === 'window-capture' || m.type === 'web-url' || m.type === 'webcam';
     return m.type === filter;
   });
 
@@ -90,6 +95,7 @@ export const MediaBinPanel: React.FC<MediaBinPanelProps> = ({
 
   return (
     <div
+      data-tour="media-bin"
       onDragOver={(e) => {
         e.preventDefault();
         setDraggingOver(true);
@@ -117,29 +123,37 @@ export const MediaBinPanel: React.FC<MediaBinPanelProps> = ({
       </div>
 
       {/* Quick Source Creators */}
-      <div className="grid grid-cols-3 gap-1 border-b border-white/[0.06] bg-[#0e1014] px-2 py-1.5">
+      <div className="grid grid-cols-4 gap-1 border-b border-white/[0.06] bg-[#0e1014] px-2 py-1.5">
         <button
           onClick={onOpenWindowPicker}
-          className="flex h-6 items-center justify-center gap-1 whitespace-nowrap rounded-md border border-white/[0.07] bg-[#181b21] text-[10px] font-medium text-zinc-300 hover:bg-[#22262e] hover:text-white transition"
+          className="flex h-6 items-center justify-center gap-1 whitespace-nowrap rounded-md border border-white/[0.07] bg-[#181b21] px-1 text-[10px] font-medium text-zinc-300 hover:bg-[#22262e] hover:text-white transition"
           title="Capture live Google Chrome or any open app window"
         >
-          <AppWindow className="h-3 w-3 text-zinc-400" />
+          <AppWindow className="h-3 w-3 shrink-0 text-zinc-400" />
           <span>Chrome</span>
         </button>
         <button
+          onClick={onOpenWebcamPicker}
+          className="flex h-6 items-center justify-center gap-1 whitespace-nowrap rounded-md border border-white/[0.07] bg-[#181b21] px-1 text-[10px] font-medium text-zinc-300 hover:bg-[#22262e] hover:text-white transition"
+          title="Connect 1-input Webcam or Capture Card"
+        >
+          <Camera className="h-3 w-3 shrink-0 text-zinc-400" />
+          <span>Cam</span>
+        </button>
+        <button
           onClick={onOpenWebUrlModal}
-          className="flex h-6 items-center justify-center gap-1 whitespace-nowrap rounded-md border border-white/[0.07] bg-[#181b21] text-[10px] font-medium text-zinc-300 hover:bg-[#22262e] hover:text-white transition"
+          className="flex h-6 items-center justify-center gap-1 whitespace-nowrap rounded-md border border-white/[0.07] bg-[#181b21] px-1 text-[10px] font-medium text-zinc-300 hover:bg-[#22262e] hover:text-white transition"
           title="Add a Built-in Web URL cue"
         >
-          <Globe className="h-3 w-3 text-zinc-400" />
-          <span>Web URL</span>
+          <Globe className="h-3 w-3 shrink-0 text-zinc-400" />
+          <span>URL</span>
         </button>
         <button
           onClick={onCreateSlideshowClick}
-          className="flex h-6 items-center justify-center gap-1 whitespace-nowrap rounded-md border border-white/[0.07] bg-[#181b21] text-[10px] font-medium text-zinc-300 hover:bg-[#22262e] hover:text-white transition"
+          className="flex h-6 items-center justify-center gap-1 whitespace-nowrap rounded-md border border-white/[0.07] bg-[#181b21] px-1 text-[10px] font-medium text-zinc-300 hover:bg-[#22262e] hover:text-white transition"
           title="Bundle multiple images into a slideshow deck"
         >
-          <Images className="h-3 w-3 text-zinc-400" />
+          <Images className="h-3 w-3 shrink-0 text-zinc-400" />
           <span>Deck</span>
         </button>
       </div>
@@ -153,7 +167,7 @@ export const MediaBinPanel: React.FC<MediaBinPanelProps> = ({
             { id: 'ppt', label: 'PPT' },
             { id: 'pdf', label: 'PDF' },
             { id: 'img', label: 'IMG' },
-            { id: 'web', label: 'WEB' },
+            { id: 'web', label: 'LIVE' },
           ] as const
         ).map((tab) => (
           <button
@@ -207,6 +221,9 @@ export const MediaBinPanel: React.FC<MediaBinPanelProps> = ({
                     )}
                     {item.type === 'image' && <span>Image</span>}
                     {item.type === 'window-capture' && <span className="truncate">Live Window</span>}
+                    {item.type === 'webcam' && (
+                      <span className="truncate">{item.webcamLabel || 'Live Camera'}</span>
+                    )}
                     {item.type === 'web-url' && (
                       <span className="truncate">{item.webUrl?.replace(/^https?:\/\//i, '')}</span>
                     )}

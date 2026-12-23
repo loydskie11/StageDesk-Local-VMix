@@ -20,6 +20,7 @@ import { buildMediaUrl, formatTimecode, normalizeTrimRange, scaleModeToObjectFit
 import { applyLayerCrossfadeTransition, type CrossfadeAnimation } from '../../shared/transition';
 import { OverlayLayer } from '../../output/OverlayLayer';
 import { computeCropBoxStyle } from '../../output/CompositorLayer';
+import { WebcamFeed } from '../../output/WebcamFeed';
 import type { LayerContent, ScaleMode, WindowCropConfig } from '../../shared/types';
 
 interface MonitorDeckProps {
@@ -258,6 +259,15 @@ const ProgramMonitorLayer: React.FC<{
           sourceId={content.liveSourceId}
           scaleMode={content.scaleMode}
           windowCrop={content.windowCrop}
+        />
+      )}
+
+      {isActive && content.kind === 'webcam' && (
+        <WebcamFeed
+          deviceId={content.webcamDeviceId}
+          scaleMode={content.scaleMode}
+          mirrored={Boolean(content.webcamMirrored)}
+          pausedLabel="Webcam LIVE on Display 2"
         />
       )}
 
@@ -580,6 +590,20 @@ export const MonitorDeck: React.FC<MonitorDeckProps> = ({
             />
           )}
 
+          {previewMedia?.type === 'webcam' && (
+            <WebcamFeed
+              deviceId={previewMedia.webcamDeviceId}
+              scaleMode={previewScale}
+              mirrored={Boolean(previewMedia.webcamMirrored)}
+              pausedByLivePriority={
+                Boolean(outputConfig.isLive) &&
+                activeLayerContent.kind === 'webcam' &&
+                activeLayerContent.webcamDeviceId === previewMedia.webcamDeviceId
+              }
+              pausedLabel="Webcam currently LIVE on Display 2"
+            />
+          )}
+
           {previewMedia?.type === 'window-capture' && !previewMedia.windowSourceId && (
             <div className="flex flex-col items-center gap-1.5 text-zinc-500 px-4 text-center">
               <AppWindow className="h-6 w-6 text-zinc-400" />
@@ -698,7 +722,10 @@ export const MonitorDeck: React.FC<MonitorDeckProps> = ({
       </div>
 
       {/* CENTER: TRANSITION CONSOLE (Hardware-Style Monochrome) */}
-      <div className="flex flex-col justify-between gap-2 rounded-lg border border-white/[0.08] bg-[#111317] p-2.5">
+      <div
+        data-tour="transition"
+        className="flex flex-col justify-between gap-2 rounded-lg border border-white/[0.08] bg-[#111317] p-2.5"
+      >
         <div className="flex flex-col gap-1.5">
           <div className="grid grid-cols-2 gap-1.5">
             <button

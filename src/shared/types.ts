@@ -5,7 +5,8 @@ export type MediaType =
   | 'image'
   | 'slideshow'
   | 'window-capture'
-  | 'web-url';
+  | 'web-url'
+  | 'webcam';
 
 export type ScaleMode = 'contain' | 'cover' | 'stretch';
 export type EndAction = 'hold' | 'ftb' | 'next';
@@ -59,6 +60,11 @@ export interface MediaItem {
   // Phase 3: Built-in Web URL Input
   webUrl?: string;
   webZoom?: number; // 0.5..2.0
+
+  // Phase 4: 1-Input Webcam / Capture Card
+  webcamDeviceId?: string;
+  webcamLabel?: string;
+  webcamMirrored?: boolean;
 }
 
 export interface CueItem {
@@ -249,7 +255,7 @@ export type WebNavCommand =
 // ---------- Compositor Layer & Sync ----------
 
 export interface LayerContent {
-  kind: 'black' | 'video' | 'ppt-slide' | 'ppt-live' | 'image' | 'window-capture' | 'web-url';
+  kind: 'black' | 'video' | 'ppt-slide' | 'ppt-live' | 'image' | 'window-capture' | 'web-url' | 'webcam';
   mediaId?: string;
   cueId?: string;
   title?: string;
@@ -276,6 +282,10 @@ export interface LayerContent {
   // For web-url
   webUrl?: string;
   webZoom?: number;
+
+  // For webcam
+  webcamDeviceId?: string;
+  webcamMirrored?: boolean;
 
   // Visual presentation
   scaleMode: ScaleMode;

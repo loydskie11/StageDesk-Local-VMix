@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, protocol } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, protocol, session } from 'electron';
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { Readable } from 'node:stream';
@@ -28,6 +28,8 @@ const devUrl = process.env.VITE_DEV_SERVER_URL;
 const preloadPath = join(__dirname, 'preload.cjs');
 
 let controlWindow: BrowserWindow | null = null;
+let allowControlClose = false;
+let closingDialogOpen = false;
 const displayManager = new DisplayManager(preloadPath, isDev, devUrl);
 const pptService = new PowerPointService();
 const captureService = new WindowCaptureService();
@@ -156,6 +158,37 @@ async function createControlWindow(): Promise<void> {
       backgroundThrottling: false,
       webviewTag: true,
     },
+  });
+
+  controlWindow.on('close', (e) => {
+    if (allowControlClose || !controlWindow) return;
+    e.preventDefault();
+    if (closingDialogOpen) return;
+    closingDialogOpen = true;
+
+    const isLive = displayManager.getOutputWindow() !== null;
+    void dialog
+      .showMessageBox(controlWindow, {
+        type: isLive ? 'warning' : 'question',
+        buttons: ['Cancel', 'Exit StageDesk'],
+        defaultId: 0,
+        cancelId: 0,
+        noLink: true,
+        title: isLive ? 'Program Output Is LIVE' : 'Close StageDesk?',
+        message: isLive ? 'Program Output is currently LIVE on your display.' : 'Close StageDesk?',
+        detail: isLive
+          ? 'Exiting now will immediately cut off your external LED wall / projector output.'
+          : 'Any unsaved rundown or cue changes will be lost unless saved to a show file.',
+      })
+      .then((res) => {
+        if (res.response === 1 && controlWindow) {
+          allowControlClose = true;
+          controlWindow.close();
+        }
+      })
+      .finally(() => {
+        closingDialogOpen = false;
+      });
   });
 
   controlWindow.on('closed', () => {
@@ -315,12 +348,17 @@ function registerIpcHandlers(): void {
 }
 
 app.whenReady().then(async () => {
+  session.defaultSession.setPermissionCheckHandler((_wc, permission) => permission === 'media');
+  session.defaultSession.setPermissionRequestHandler((_wc, permission, callback) => {
+    callback(permission === 'media');
+  });
   registerMediaProtocol();
   registerIpcHandlers();
   await createControlWindow();
 });
 
 app.on('before-quit', () => {
+  allowControlClose = true;
   displayManager.closeOutput();
   captureService.closeInteractiveBrowser();
   void pptService.stopLivePpt();

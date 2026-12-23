@@ -4,6 +4,7 @@ import {
   AppWindow,
   ArrowLeft,
   ArrowRight,
+  Camera,
   ChevronLeft,
   ChevronRight,
   Crop,
@@ -46,6 +47,7 @@ interface ActiveDeckInspectorProps {
   onStartLivePpt: (mediaId: string) => void;
   onStopLivePpt: () => void;
   onSwitchCaptureWindow: (mediaId: string) => void;
+  onOpenWebcamPicker: () => void;
   onOpenInteractiveBrowser: (mediaId: string, url: string) => void;
   onWebNav: (cmd: WebNavCommand) => void;
   onPickStandby: () => void;
@@ -66,6 +68,7 @@ export const ActiveDeckInspector: React.FC<ActiveDeckInspectorProps> = ({
   onStartLivePpt,
   onStopLivePpt,
   onSwitchCaptureWindow,
+  onOpenWebcamPicker,
   onOpenInteractiveBrowser,
   onWebNav,
   onPickStandby,
@@ -753,6 +756,78 @@ export const ActiveDeckInspector: React.FC<ActiveDeckInspectorProps> = ({
               }}
               className="w-full"
             />
+          </div>
+        </div>
+      )}
+
+      {/* WEBCAM / LIVE CAMERA INSPECTOR */}
+      {media?.type === 'webcam' && (
+        <div className="flex flex-1 flex-col gap-3 overflow-y-auto p-3.5">
+          <div className="flex items-center justify-between gap-3 rounded-lg border border-white/[0.07] bg-[#0c0d10] p-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <Camera className="h-6 w-6 shrink-0 text-zinc-400" />
+              <div className="min-w-0">
+                <div className="truncate text-xs font-semibold text-white">{cue?.label ?? media.name}</div>
+                <div className="truncate text-[11px] text-zinc-500">
+                  Camera: {media.webcamLabel || 'Default Camera Input'}
+                </div>
+              </div>
+            </div>
+            <button
+              onClick={onOpenWebcamPicker}
+              className="shrink-0 whitespace-nowrap rounded-md bg-zinc-100 px-3 py-1.5 text-xs font-semibold text-zinc-950 hover:bg-white transition"
+            >
+              Change Camera
+            </button>
+          </div>
+
+          <div className="rounded-lg border border-white/[0.07] bg-[#0c0d10] p-3 space-y-2.5">
+            <div className="text-[11px] font-semibold tracking-wider text-zinc-400 uppercase">
+              Camera Options
+            </div>
+            <label className="flex items-center justify-between text-xs text-zinc-300 cursor-pointer">
+              <span>Mirror Horizontally (Flip Left / Right)</span>
+              <input
+                type="checkbox"
+                checked={Boolean(media.webcamMirrored)}
+                onChange={(e) => {
+                  updateMediaItem(media.id, { webcamMirrored: e.target.checked });
+                  if (isLiveTarget) {
+                    refreshActiveProgramLayer();
+                    onSyncOutput();
+                  }
+                }}
+                className="accent-zinc-200"
+              />
+            </label>
+          </div>
+
+          <div className="rounded-lg border border-white/[0.07] bg-[#0c0d10] p-3">
+            <div className="mb-2 text-[11px] font-semibold tracking-wider text-zinc-400 uppercase">
+              Display Fit
+            </div>
+            <div className="grid grid-cols-4 gap-1.5">
+              {(
+                [
+                  { label: 'Auto', value: undefined },
+                  { label: 'Fit', value: 'contain' },
+                  { label: 'Fill', value: 'cover' },
+                  { label: 'Stretch', value: 'stretch' },
+                ] as Array<{ label: string; value: ScaleMode | undefined }>
+              ).map((opt) => (
+                <button
+                  key={opt.label}
+                  onClick={() => setDeckScaleMode(opt.value)}
+                  className={`rounded-md border px-2 py-1.5 text-xs font-medium transition ${
+                    currentScaleOverride === opt.value
+                      ? 'border-white/25 bg-white/[0.12] text-white'
+                      : 'border-white/[0.06] bg-[#16191f] text-zinc-400 hover:text-zinc-200'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
       )}

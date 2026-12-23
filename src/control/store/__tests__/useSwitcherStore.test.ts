@@ -398,4 +398,32 @@ describe('useSwitcherStore', () => {
     expect(active.trimStartSec).toBe(75.5);
     expect(active.trimEndSec).toBeUndefined();
   });
+
+  it('supports 1-input webcam capture device reuse, mirroring, and live layer propagation', () => {
+    const cam = useSwitcherStore.getState().addWebcamMedia({
+      name: 'Stage Front Cam',
+      deviceId: 'cam_dev_1',
+      label: 'USB Video Capture',
+      mirrored: true,
+    });
+    expect(cam.type).toBe('webcam');
+    expect(cam.webcamMirrored).toBe(true);
+
+    // Updating the 1-input webcam reuses the same media slot cleanly
+    const cam2 = useSwitcherStore.getState().addWebcamMedia({
+      name: 'Laptop Webcam',
+      deviceId: 'cam_dev_2',
+      label: 'Integrated Camera',
+      mirrored: false,
+    });
+    expect(cam2.id).toBe(cam.id);
+    expect(useSwitcherStore.getState().mediaBin.filter((m) => m.type === 'webcam')).toHaveLength(1);
+
+    useSwitcherStore.getState().loadPreviewFromMedia(cam2.id);
+    const snap = useSwitcherStore.getState().take('fade');
+    const active = snap.activeLayer === 'A' ? snap.layerA : snap.layerB;
+    expect(active.kind).toBe('webcam');
+    expect(active.webcamDeviceId).toBe('cam_dev_2');
+    expect(active.webcamMirrored).toBe(false);
+  });
 });

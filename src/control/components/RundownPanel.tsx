@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   AppWindow,
+  Camera,
   ChevronRight,
   FileText,
   Film,
@@ -129,7 +130,10 @@ export const RundownPanel: React.FC<RundownPanelProps> = ({ onTakeCue }) => {
   let mediaCounter = 0;
 
   return (
-    <div className="flex h-full flex-col overflow-hidden rounded-lg border border-white/[0.08] bg-[#111317]">
+    <div
+      data-tour="rundown"
+      className="flex h-full flex-col overflow-hidden rounded-lg border border-white/[0.08] bg-[#111317]"
+    >
       {/* Clean Single-Line Header (Zero Wrapping!) */}
       <div className="flex h-10 shrink-0 items-center justify-between gap-2 border-b border-white/[0.06] bg-[#13161b] px-3">
         <h2 className="whitespace-nowrap text-[11px] font-bold tracking-[0.12em] text-zinc-300 uppercase">
@@ -301,6 +305,8 @@ export const RundownPanel: React.FC<RundownPanelProps> = ({ onTakeCue }) => {
                   <AppWindow className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
                 ) : media?.type === 'web-url' ? (
                   <Globe className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+                ) : media?.type === 'webcam' ? (
+                  <Camera className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
                 ) : (
                   <Film className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
                 )}
@@ -345,7 +351,9 @@ export const RundownPanel: React.FC<RundownPanelProps> = ({ onTakeCue }) => {
                                 ? 'WIN'
                                 : media?.type === 'web-url'
                                   ? 'WEB'
-                                  : 'AVP'}
+                                  : media?.type === 'webcam'
+                                    ? 'CAM'
+                                    : 'AVP'}
                     </span>
                     {(media?.type === 'ppt' || media?.type === 'pdf' || media?.type === 'slideshow') &&
                     media.slideCount ? (

@@ -2,6 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef } from 'react';
 import type { EndAction, LayerContent, OutputTelemetry, WebNavCommand, WindowCropConfig } from '../shared/types';
 import { buildMediaUrl, scaleModeToObjectFit } from '../shared/mapping';
 import { applyLayerCrossfadeTransition, type CrossfadeAnimation } from '../shared/transition';
+import { WebcamFeed } from './WebcamFeed';
 import type { ElectronWebviewElement } from '../vite-env';
 
 export interface LayerControlHandle {
@@ -514,6 +515,27 @@ export const CompositorLayer: React.FC<CompositorLayerProps> = ({
             className="h-full w-full"
           />
         </div>
+      )}
+
+      {content.kind === 'webcam' && (
+        <WebcamFeed
+          deviceId={content.webcamDeviceId}
+          scaleMode={content.scaleMode}
+          mirrored={Boolean(content.webcamMirrored)}
+          onStreamError={(msg) => {
+            if (isActive) {
+              onTelemetry({
+                currentTime: 0,
+                duration: 0,
+                paused: false,
+                ended: false,
+                mediaId: content.mediaId,
+                activeKind: 'webcam',
+                error: msg,
+              });
+            }
+          }}
+        />
       )}
     </div>
   );

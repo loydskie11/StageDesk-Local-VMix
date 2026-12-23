@@ -17,6 +17,9 @@ import { MediaBinPanel } from './components/MediaBinPanel';
 import { LedMappingModal } from './components/LedMappingModal';
 import { WindowPickerModal } from './components/WindowPickerModal';
 import { WebUrlModal } from './components/WebUrlModal';
+import { WebcamPickerModal } from './components/WebcamPickerModal';
+import { HelpGuideModal } from './components/HelpGuideModal';
+import { ONBOARDING_STORAGE_KEY, OnboardingTour } from './components/OnboardingTour';
 import type { BgmCommand, CapturableWindowInfo, OutputStateSnapshot, WebNavCommand } from '../shared/types';
 
 export const App: React.FC = () => {
@@ -24,6 +27,15 @@ export const App: React.FC = () => {
   const [windowPickerOpen, setWindowPickerOpen] = useState(false);
   const [switchingCaptureMediaId, setSwitchingCaptureMediaId] = useState<string | null>(null);
   const [webUrlModalOpen, setWebUrlModalOpen] = useState(false);
+  const [webcamPickerOpen, setWebcamPickerOpen] = useState(false);
+  const [helpModalOpen, setHelpModalOpen] = useState(false);
+  const [tourOpen, setTourOpen] = useState<boolean>(() => {
+    try {
+      return !localStorage.getItem(ONBOARDING_STORAGE_KEY);
+    } catch {
+      return false;
+    }
+  });
 
   const toast = useSwitcherStore((s) => s.toast);
   const clearToast = useSwitcherStore((s) => s.clearToast);
@@ -572,6 +584,19 @@ export const App: React.FC = () => {
     [showToast]
   );
 
+  const handleSelectWebcam = useCallback(
+    (params: { name: string; deviceId: string; label: string; mirrored: boolean }) => {
+      const store = useSwitcherStore.getState();
+      const created = store.addWebcamMedia(params);
+      store.loadPreviewFromMedia(created.id);
+      if (store.program.mediaId === created.id) {
+        pushSnapshot(store.refreshActiveProgramLayer());
+      }
+      showToast(`Camera "${created.name}" cued to Preview`, 'success');
+    },
+    [pushSnapshot, showToast]
+  );
+
   const handleOpenInteractiveBrowser = useCallback(
     async (_mediaId: string, url: string) => {
       const res = await window.stageDesk.openInteractiveBrowser(url);
@@ -745,6 +770,7 @@ export const App: React.FC = () => {
         onOpenLedMapping={() => setLedModalOpen(true)}
         onRefreshDisplays={() => void refreshDisplayTopology(true)}
         onExtendDisplays={() => void handleExtendDisplays()}
+        onOpenHelp={() => setHelpModalOpen(true)}
         onSyncOutput={() => pushSnapshot()}
       />
 
@@ -783,6 +809,7 @@ export const App: React.FC = () => {
             setSwitchingCaptureMediaId(mediaId);
             setWindowPickerOpen(true);
           }}
+          onOpenWebcamPicker={() => setWebcamPickerOpen(true)}
           onOpenInteractiveBrowser={(mediaId, url) => void handleOpenInteractiveBrowser(mediaId, url)}
           onWebNav={sendWebNavCommand}
           onPickStandby={() => void handlePickStandby()}
@@ -801,6 +828,7 @@ export const App: React.FC = () => {
             setSwitchingCaptureMediaId(null);
             setWindowPickerOpen(true);
           }}
+          onOpenWebcamPicker={() => setWebcamPickerOpen(true)}
           onOpenWebUrlModal={() => setWebUrlModalOpen(true)}
           onDropFiles={(paths) => void importPaths(paths)}
           onInstantCut={handleInstantCut}
@@ -832,6 +860,27 @@ export const App: React.FC = () => {
         onClose={() => setWebUrlModalOpen(false)}
         onAdd={handleAddWebUrl}
       />
+
+      {(() => {
+        const existingWebcam = useSwitcherStore.getState().mediaBin.find((m) => m.type === 'webcam');
+        return (
+          <WebcamPickerModal
+            open={webcamPickerOpen}
+            initialDeviceId={existingWebcam?.webcamDeviceId}
+            initialMirrored={existingWebcam?.webcamMirrored}
+            onClose={() => setWebcamPickerOpen(false)}
+            onSelect={handleSelectWebcam}
+          />
+        );
+      })()}
+
+      <HelpGuideModal
+        open={helpModalOpen}
+        onClose={() => setHelpModalOpen(false)}
+        onStartTour={() => setTourOpen(true)}
+      />
+
+      <OnboardingTour open={tourOpen} onClose={() => setTourOpen(false)} />
 
       {/* Toast Notification */}
       {toast && (

@@ -162,6 +162,18 @@ export function buildLayerContent(params: {
     };
   }
 
+  if (media.type === 'webcam') {
+    return {
+      kind: 'webcam',
+      mediaId: media.id,
+      cueId: cue?.id,
+      title: cue?.label ?? media.name,
+      webcamDeviceId: media.webcamDeviceId,
+      webcamMirrored: Boolean(media.webcamMirrored),
+      scaleMode,
+    };
+  }
+
   // PowerPoint Live Animated Mode
   if (
     media.type === 'ppt' &&
@@ -279,6 +291,7 @@ export interface SwitcherState {
     crop?: WindowCropConfig;
   }) => MediaItem;
   addWebUrlMedia: (params: { name: string; url: string }) => MediaItem;
+  addWebcamMedia: (params: { name: string; deviceId: string; label: string; mirrored?: boolean }) => MediaItem;
   updateMediaItem: (id: string, patch: Partial<MediaItem>) => void;
   removeMediaItem: (id: string) => void;
 
@@ -777,6 +790,37 @@ export const useSwitcherStore = create<SwitcherState>((set, get) => ({
       addedAt: Date.now(),
       webUrl: normalized,
       webZoom: 1,
+    };
+    set((state) => ({ mediaBin: [...state.mediaBin, item] }));
+    return item;
+  },
+
+  addWebcamMedia: ({ name, deviceId, label, mirrored = false }) => {
+    const existing = get().mediaBin.find((m) => m.type === 'webcam');
+    if (existing) {
+      const updated: MediaItem = {
+        ...existing,
+        name: name.trim() || label || 'Stage Camera',
+        filePath: `webcam://${deviceId || 'default'}`,
+        webcamDeviceId: deviceId,
+        webcamLabel: label,
+        webcamMirrored: mirrored,
+      };
+      set((state) => ({
+        mediaBin: state.mediaBin.map((m) => (m.id === existing.id ? updated : m)),
+      }));
+      return updated;
+    }
+
+    const item: MediaItem = {
+      id: makeId('cam'),
+      name: name.trim() || label || 'Stage Camera',
+      filePath: `webcam://${deviceId || 'default'}`,
+      type: 'webcam',
+      addedAt: Date.now(),
+      webcamDeviceId: deviceId,
+      webcamLabel: label,
+      webcamMirrored: mirrored,
     };
     set((state) => ({ mediaBin: [...state.mediaBin, item] }));
     return item;

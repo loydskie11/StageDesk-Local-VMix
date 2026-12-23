@@ -4,6 +4,7 @@ import {
   AppWindow,
   FolderOpen,
   Grid,
+  HelpCircle,
   Monitor,
   MonitorPlay,
   PlusSquare,
@@ -23,6 +24,7 @@ interface TopBarProps {
   onOpenLedMapping: () => void;
   onRefreshDisplays: () => void;
   onExtendDisplays: () => void;
+  onOpenHelp: () => void;
   onSyncOutput: () => void;
 }
 
@@ -34,6 +36,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   onOpenLedMapping,
   onRefreshDisplays,
   onExtendDisplays,
+  onOpenHelp,
   onSyncOutput,
 }) => {
   const showName = useSwitcherStore((s) => s.showName);
@@ -119,6 +122,14 @@ export const TopBar: React.FC<TopBarProps> = ({
             <Save className="h-3.5 w-3.5" />
             <span className="hidden xl:inline">Save</span>
           </button>
+          <button
+            onClick={onOpenHelp}
+            className="flex items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1 text-xs text-zinc-400 hover:bg-white/[0.06] hover:text-zinc-100 transition"
+            title="Quick Guide, Interactive Tour & Keyboard Shortcuts"
+          >
+            <HelpCircle className="h-3.5 w-3.5" />
+            <span className="hidden xl:inline">Guide</span>
+          </button>
         </div>
       </div>
 
@@ -151,6 +162,10 @@ export const TopBar: React.FC<TopBarProps> = ({
         </div>
 
         {/* Display Selector + Refresh */}
+        <div
+          data-tour="go-live"
+          className="flex items-center gap-1.5"
+        >
         <div className="flex h-7 items-center gap-1 rounded-md border border-white/[0.07] bg-[#0a0b0d] px-2">
           <Monitor className="h-3.5 w-3.5 shrink-0 text-zinc-500" />
           <select
@@ -254,6 +269,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             </>
           )}
         </button>
+        </div>
       </div>
     </header>
   );

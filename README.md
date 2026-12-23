@@ -11,18 +11,18 @@ A free, open-source, 100% local Windows desktop switcher (**Electron + React + T
 ## Download (Windows — No Setup Required)
 
 Grab the latest standalone build from **[GitHub Releases](https://github.com/loydskie11/StageDesk-Local-VMix/releases)**:
-- **`StageDesk-Portable-2.1.0.exe`** — Zero-install single executable (run from Desktop or USB)
-- **`StageDesk-Setup-2.1.0.exe`** — Standard Windows installer
+- **`StageDesk-Portable-2.2.0.exe`** — Zero-install single executable (run from Desktop or USB)
+- **`StageDesk-Setup-2.2.0.exe`** — Standard Windows installer
 
 > **SmartScreen note:** Because releases are indie-built and not EV code-signed, Windows may show *"Windows protected your PC"* on first launch. Click **More info → Run anyway** (or build directly from source below).
 
 ---
 
-## What's New in v2.1.0
-- **Non-Destructive Video Slicing & Trimming:** Dual-handle timeline slider with live Preview frame scrubbing, `-0.5s`/`+0.5s` nudges, **`Set In` / `Set Out`** at the Preview playhead, and **Split at Playhead** to slice one AVP into two Rundown cues—without re-encoding or altering the original file.
-- **True A/B Crossfade & Fade Presets:** Select **`250ms`**, **`500ms`**, **`1s`**, or **`1.5s`** fade durations with smooth compositor A/B dissolves mirrored across both Display 2 and the console Program monitor, paired with clean video audio volume ramps.
-- **Highlighted Rundown Sections & Drop-Gap Drag-Drop:** Section headers stand out cleanly with double-click inline rename, and dragging cues or sections opens a monochrome insertion gap between neighboring rows before you drop.
-- **Hardware-Style Monochrome Console (`v2.0`):** Clean, distraction-free dark operator layout where `LIVE` (red) and `PRV` (green) tally states stand out immediately.
+## What's New in v2.2.0
+- **1-Input Webcam & Capture Card Support:** Connect any USB webcam, laptop camera, or HDMI capture card cleanly into Media Bin / Rundown with live preview, Fit/Fill/Stretch scaling, and horizontal mirror toggle.
+- **Close-App Confirmation Guard:** Prevents accidental window-close (`X`) clicks next to `Go Live`—especially when Program Output is actively live.
+- **First-Time Interactive Walkthrough & Shortcuts Guide:** A 20-second spotlight tour on first launch (always skippable) plus a **`Guide` (`?`)** button in the top bar for keyboard shortcuts and replay anytime.
+- **Includes `v2.1.0` Features:** Non-destructive video slicing/trimming (`In`/`Out` dual slider + `Split at Playhead`), true A/B crossfade transitions (`250ms`–`1.5s`), highlighted Rundown Section headers, and drop-gap drag-and-drop.
 
 ---
 
@@ -84,7 +84,7 @@ npm test           # Run Vitest unit suite
 ### Building Windows Executables
 
 ```bash
-npm run dist:portable   # Builds release/StageDesk-Portable-2.1.0.exe (zero-install)
-npm run dist:installer  # Builds release/StageDesk-Setup-2.1.0.exe (Windows Setup Wizard)
+npm run dist:portable   # Builds release/StageDesk-Portable-2.2.0.exe (zero-install)
+npm run dist:installer  # Builds release/StageDesk-Setup-2.2.0.exe (Windows Setup Wizard)
 npm run dist:win        # Builds both
 ```
